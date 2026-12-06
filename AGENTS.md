@@ -1,84 +1,80 @@
-# 开发约定
+# Development conventions
 
-本文件写给在这个仓库里工作的人和 AI 编码助手。项目定位、快速开始见 [README.md](README.md)，整体设计见 [docs/architecture.md](docs/architecture.md)。
+This file is for the people and AI coding assistants working in this repository. For what the project is and a quick start see [README.md](README.md); for the overall design see [docs/architecture.md](docs/architecture.md).
 
-## 基本原则
+## Principles
 
-- 代码注释、提交说明、界面文案、错误提示使用中文；标识符用英文。
-- 只使用仓库已经在用的技术。不要引入 Yarn、bun、deno、NestJS、Express、Prisma、Vue、Svelte、Remix、MySQL、MongoDB 等；确实需要新依赖时先说明理由。
-- 依赖用最新稳定版。移动端例外：React、React Native 等版本以 Expo SDK 锁定的为准（用 `expo install` 添加原生依赖）。
-- `@open-mercato/enterprise` 是商业许可，不要阅读或复制。dify、twenty 等许可受限（AGPL/GPL 或附加条款）的项目只作设计参考，不复制代码（见 [docs/references.md](docs/references.md)）。
+- Code, comments, commit messages and identifiers are in English. Interface text and error messages stay in the product's current language (Chinese).
+- Use the latest stable versions of dependencies. Mobile is the exception: React, React Native and the like follow the versions the Expo SDK pins (add native dependencies with `expo install`).
+- `@open-mercato/enterprise` is commercially licensed: do not read or copy it. Projects with restrictive licences (AGPL/GPL or extra terms) such as dify and twenty are design references only; do not copy their code (see [docs/references.md](docs/references.md)).
 
-## 常用命令
+## Common commands
 
 ```bash
 pnpm install
 pnpm db:up                 # PostgreSQL
-pnpm dev:api               # 后端，http://localhost:5080
-pnpm dev:web               # Web，http://localhost:3000
+pnpm dev:api               # backend, http://localhost:5080
+pnpm dev:web               # web, http://localhost:3000
 pnpm type-check && pnpm lint
-pnpm test:api              # 后端全部测试
-pnpm test:client           # 共享 TS 客户端的单元测试（node:test）
-pnpm api:generate          # 接口变化后重新生成 TS 客户端
+pnpm test:api              # all backend tests
+pnpm test:client           # unit tests of the shared TS client (node:test)
+pnpm api:generate          # regenerate the TS client after an API change
 ```
 
-只跑某个测试项目：`dotnet test --project backend/AiNative.IntegrationTests/AiNative.IntegrationTests.csproj`。集成测试默认用 Testcontainers 拉起 PostgreSQL；已有数据库时设置 `AINATIVE_TEST_POSTGRES` 指向它（测试会为每个用例新建独立数据库）。
+To run one test project: `dotnet test --project backend/AiNative.IntegrationTests/AiNative.IntegrationTests.csproj`. Integration tests start PostgreSQL with Testcontainers by default; to use an existing database, point `AINATIVE_TEST_POSTGRES` at it (the tests create a separate database for each test case).
 
-新增 EF 迁移：
+Adding an EF migration:
 
 ```bash
 cd backend
-dotnet ef migrations add <名称> --project AiNative.Infrastructure --startup-project AiNative.Api --output-dir Persistence/Migrations
+dotnet ef migrations add <Name> --project AiNative.Infrastructure --startup-project AiNative.Api --output-dir Persistence/Migrations
 ```
 
-## 后端分层
+## Backend layers
 
-依赖方向：`Api → Application → Domain`，`Infrastructure → Application`，`Contracts` 只放对外 DTO。
+Dependency direction: `Api → Application → Domain`, `Infrastructure → Application`; `Contracts` holds only public DTOs.
 
-- **Domain**：实体与不变量。不依赖 EF、不读时钟以外的外部状态。租户数据实现 `ITenantScoped`。
-- **Application**：用例写成 `ICommand<T>` / `IQuery<T>` + 处理器，处理器按约定自动注册。请求上用 `[RequireFeature("tasks.manage")]` 声明权限，管道依次执行：权限与模块检查 → FluentValidation → 日志 → 事务（只包写操作，提交成功后才执行登记的后续动作，例如实时通知、唤醒信号）。
-- **Infrastructure**：EF Core、调度器、唤醒队列、模型网关等实现。
-- **Api**：控制器只做路由和绑定，调用 `SendAsync` 发出请求；错误统一转成带 `code` 的 ProblemDetails。
+- **Domain**: entities and invariants. No dependency on EF, and no external state read other than the clock. Tenant data implements `ITenantScoped`.
+- **Application**: use cases are `ICommand<T>` / `IQuery<T>` plus handlers; handlers are registered automatically by convention. Requests declare their permission with `[RequireFeature("tasks.manage")]`, and the pipeline runs in order: permission and module check → FluentValidation → logging → transaction (wraps writes only; follow-up actions registered on the way, such as realtime notifications and wake-up signals, run only after a successful commit).
+- **Infrastructure**: implementations such as EF Core, the scheduler, the wake-up queue and the model gateway.
+- **Api**: controllers only route and bind, and send requests with `SendAsync`; every error becomes a ProblemDetails with a `code`.
 
-约定：
+Conventions:
 
-- 处理器不要自己调用 `SaveChanges` 来提交，事务管道负责；需要在事务外执行的代码用 `UnitOfWork.RunAsync`。
-- 新实体被跟踪时就会写入 `CreatedAt` 和当前租户，保存前返回的 DTO 也是准确的。
-- 并发敏感的写操作用条件更新（`ExecuteUpdate` + 状态条件）或数据库锁，不要先读后写。
-- JSON 统一走 `PlatformJson`：camelCase、枚举序列化为 snake_case 字符串、忽略 null、中文不转义。
+- Handlers do not call `SaveChanges` to commit; the transaction pipeline does. Code that must run outside the transaction uses `UnitOfWork.RunAsync`.
+- A new entity gets `CreatedAt` and the current tenant as soon as it is tracked, so a DTO returned before saving is accurate too.
+- Concurrency-sensitive writes use conditional updates (`ExecuteUpdate` + a state condition) or database locks, never read-then-write.
+- All JSON goes through `PlatformJson`: camelCase, enums serialized as snake_case strings, nulls omitted, Chinese characters not escaped.
 
-## 新增业务能力
+## Adding a business capability
 
-平台的扩展单位是**模块**（`IPlatformModule`）和**动作**（`IPlatformAction`）。
+The platform's units of extension are **modules** (`IPlatformModule`) and **actions** (`IPlatformAction`).
 
-1. 在模块里声明功能权限（`FeatureDefinition`），权限键形如 `crm.contacts.view`。
-2. 写命令/查询与处理器，标注 `[RequireFeature]`。
-3. 需要让智能体或对话使用的能力，写一个 `PlatformAction<TInput, TOutput>`：`Key` 形如 `crm.create_contact`，`Description` 写给模型看（做什么、何时用、注意事项），输入类型会自动生成 JSON Schema。高风险动作设 `ApprovalPolicy.RequiredForAgents`。
-4. 业务变化需要能触发工作流时，在模块的 `Events` 里声明 `PlatformEventDefinition`（键形如 `crm.contact_created`，`Description` 写清载荷字段），并在写操作的处理器里调用 `IPlatformEvents.PublishAsync`（载荷用委托惰性构造，与业务变化同一事务提交）。
-5. 类放进已注册的程序集即可被扫描；独立程序集用 `services.AddPlatformModuleAssembly(assembly)`。
-6. 补测试：权限、租户隔离、关键状态流转至少各一条。
-7. 有界面时同步客户端：新的实时实体类型（处理器里 `IChangeFeed.Publish` 用的常量）要在 `packages/api-client/src/realtime.ts` 的 `RealtimeEntity`、Web 的 `apps/web/src/lib/query-keys.ts`（`invalidationMap`）和手机端的 `apps/mobile/src/lib/realtime.ts` 里登记要失效的查询，否则界面不会自动刷新；新的一级页面在 `apps/web/src/components/app/navigation.ts` 里登记，并写上进入它需要的权限键。
+1. Declare the feature permissions in the module (`FeatureDefinition`); permission keys look like `crm.contacts.view`.
+2. Write the command/query and its handler, annotated with `[RequireFeature]`.
+3. For a capability that agents or chat should use, write a `PlatformAction<TInput, TOutput>`: `Key` looks like `crm.create_contact`; `Description` is written for the model (what it does, when to use it, what to watch out for); the input type generates its JSON Schema automatically. High-risk actions set `ApprovalPolicy.RequiredForAgents`.
+4. When a business change should be able to trigger workflows, declare a `PlatformEventDefinition` in the module's `Events` (key like `crm.contact_created`; `Description` spells out the payload fields), and call `IPlatformEvents.PublishAsync` in the handler of the write (the payload is built lazily by a delegate and committed in the same transaction as the business change).
+5. Classes in a registered assembly are picked up by scanning; for a separate assembly use `services.AddPlatformModuleAssembly(assembly)`.
+6. Add tests: at least one each for permissions, tenant isolation and the key state transitions.
+7. When there is a UI, update the clients: a new realtime entity type (the constant passed to `IChangeFeed.Publish` in the handler) must be registered, with the queries it invalidates, in `RealtimeEntity` in `packages/api-client/src/realtime.ts`, in the web's `apps/web/src/lib/query-keys.ts` (`invalidationMap`) and in the mobile app's `apps/mobile/src/lib/realtime.ts`, otherwise the UI does not refresh by itself; a new top-level page is registered in `apps/web/src/components/app/navigation.ts` together with the permission key needed to open it.
 
-同一个动作定义同时服务于界面（`/api/actions`）、智能体工具调用、对话、工作流步骤和 MCP 服务（`/mcp`），权限与审批在调用入口统一检查，不要在各处重复实现。
+One action definition serves the UI (`/api/actions`), agent tool calls, chat, workflow steps and the MCP server (`/mcp`) at the same time; permissions and approval are checked once at the call entry point, so do not reimplement them in each place.
 
-## 接口与前端
+## API and frontend
 
-- 后端接口变化后运行 `pnpm api:generate`，提交 `packages/api-client/openapi.json` 和 `src/generated.ts`。不要手改生成文件。
-- 前端只通过 `@ainative/api-client` 访问后端（Web 端 ESLint 禁止在 `lib/api.ts` 之外直接用 `fetch`）。
-- 流式对话走 SSE（`streamChat`），实体变化走 SignalR（`RealtimeClient`），前端据此让 TanStack Query 失效重取，不要轮询。
-- Web 详情页用查询参数（`/tasks/view?id=`），保证 `NEXT_OUTPUT=export` 静态导出后可以直接被 Tauri 加载；使用 `useSearchParams` 的组件要包在 `<Suspense>` 里。
-- UI 组件在 `apps/web/src/components/ui`（shadcn），业务组件放 `features/<领域>`。
+- After a backend API change, run `pnpm api:generate` and commit `packages/api-client/openapi.json` and `src/generated.ts`. Do not hand-edit generated files.
+- The frontend reaches the backend only through `@ainative/api-client` (the web ESLint config forbids using `fetch` directly outside `lib/api.ts`).
+- Streaming chat uses SSE (`streamChat`) and entity changes use SignalR (`RealtimeClient`); the frontend invalidates and refetches TanStack Query data from these; do not poll.
+- Web detail pages use query parameters (`/tasks/view?id=`) so that the `NEXT_OUTPUT=export` static export can be loaded by Tauri directly; components that use `useSearchParams` must be wrapped in `<Suspense>`.
+- UI components live in `apps/web/src/components/ui` (shadcn); business components go in `features/<domain>`.
 
-## 提交前检查
+## Checks
 
-```bash
-pnpm type-check && pnpm lint && pnpm build
-pnpm test:api && pnpm test:client
-```
+CI runs the backend build and tests (`pnpm test:api`), `pnpm type-check`, `pnpm lint`, `pnpm test:client` and the web build on every PR; locally run the parts your change touches.
 
-改动 `Dockerfile`、静态页托管或启动配置时，本地跑一次 `docker build -t ainative-platform .`，再用 `deploy/docker-compose.yml` 起一套确认能打开页面（见 [docs/deployment.md](docs/deployment.md)）。
+When you change the `Dockerfile`, static page hosting or startup configuration, run `docker build -t ainative-platform .` locally once, then bring up a stack with `deploy/docker-compose.yml` and confirm the pages open (see [docs/deployment.md](docs/deployment.md)).
 
-改动桌面端时在装有 Rust 的机器上跑一次 `pnpm --filter @ainative/desktop check`（即 `cargo check`；桌面端没有 TS 代码，不参与 type-check 和 lint，CI 里单独检查）；改动移动端时跑 `pnpm --filter @ainative/mobile bundle:check` 确认能打出安卓包。
+When you change the desktop app, run `pnpm --filter @ainative/desktop check` once on a machine with Rust (that is `cargo check`; the desktop app has no TS code, so it takes no part in type-check and lint and is checked separately in CI); when you change the mobile app, run `pnpm --filter @ainative/mobile bundle:check` to confirm the Android bundle builds.
 
 <!-- BEGIN:turborepo-agent-rules -->
 
