@@ -9,7 +9,7 @@
     <!-- 模型网关：Microsoft.Extensions.AI 统一抽象 + 官方 Anthropic SDK + OpenAI 兼容适配 -->
     <PackageVersion Include="Anthropic" Version="13.6.0" />
     <PackageVersion Include="Microsoft.Extensions.AI" Version="10.11.0" />
-    <PackageVersion Include="Microsoft.Extensions.AI.Abstractions" Version="10.11.0" />
+    <PackageVersion Include="Microsoft.Extensions.AI.Abstractions" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="10.11.0" />
     <!-- MCP：把平台动作以 Model Context Protocol 服务对外开放（官方 C# SDK） -->
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
