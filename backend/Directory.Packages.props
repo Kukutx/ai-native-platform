@@ -2,7 +2,7 @@
   <!-- NuGet 集中版本管理：各项目只写 PackageReference 名称，版本只在这里维护。 -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <!-- 下面列出的间接依赖也按这里的版本解析，用来把有漏洞的间接依赖抬到修复版本。 -->
+    <!-- Transitive dependencies listed below also resolve to the version given here; used to lift a vulnerable transitive dependency to its fixed version. -->
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
@@ -27,8 +27,8 @@
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
     <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />
-    <!-- 间接依赖（Microsoft.IdentityModel.Tokens 要求 10.0.2）：10.0.2 有高危漏洞 GHSA-jhxf-6qff-p2jg，10.0.16 修复。
-         IdentityModel 升到要求修复版本后可以删掉这一行。 -->
+    <!-- Transitive (Microsoft.IdentityModel.Tokens requires 10.0.2): 10.0.2 has the high-severity advisory GHSA-jhxf-6qff-p2jg, fixed in 10.0.16.
+         Remove this line once IdentityModel requires a fixed version. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="NSwag.AspNetCore" Version="14.7.1" />
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />

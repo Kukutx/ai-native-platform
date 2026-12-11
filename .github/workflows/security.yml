@@ -1,8 +1,9 @@
 name: security
 
-# 仓库级安全检查：密钥泄露（gitleaks）、PR 新增依赖的已知漏洞（依赖审查）、工作流自身的安全问题（zizmor）。
-# 每周再跑一次，捕捉新公开的漏洞和规则更新。
-# CodeQL 代码扫描用仓库设置里的默认配置（Settings → Code security），这里不另跑，否则两者冲突。
+# Repository-wide security checks: leaked secrets (gitleaks), known vulnerabilities in dependencies a PR adds
+# (dependency review) and security problems in the workflows themselves (zizmor).
+# Runs again every week to catch newly published advisories and updated rules.
+# CodeQL uses the default setup in the repository settings (Settings → Code security); running it here as well would conflict with it.
 on:
   push:
     branches: [main]
@@ -43,7 +44,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BEFORE_SHA: ${{ github.event.before }}
-        # PR 只扫本 PR 带来的提交；push 只扫推上来的提交；每周定时扫所有分支的全部历史。
+        # A PR scans only its own commits, a push only the pushed commits, the weekly run the full history of every branch.
         run: |
           case "$EVENT" in
             pull_request) range="${BASE_SHA}..HEAD" ;;
@@ -77,7 +78,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # 结果进“Security → Code scanning”页面，不阻塞合并。
+      # Findings go to Security → Code scanning and do not block merging.
       - run: pipx run zizmor==1.33.1 --offline --no-exit-codes --format sarif .github > zizmor.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
