@@ -5,6 +5,7 @@ using AiNative.Contracts.Agents;
 using AiNative.Contracts.Auth;
 using AiNative.Contracts.Chat;
 using AiNative.Contracts.Common;
+using AiNative.Contracts.Governance;
 using AiNative.Contracts.Knowledge;
 using AiNative.Contracts.Platform;
 using AiNative.Contracts.Work;

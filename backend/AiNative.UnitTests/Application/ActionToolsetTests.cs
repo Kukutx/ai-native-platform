@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AiNative.Application.Actions;
 using AiNative.Application.Common;
+using Microsoft.Extensions.AI;
 
 namespace AiNative.UnitTests.Application;
 
@@ -39,5 +40,48 @@ public sealed class ActionToolsetTests
         var text = ActionToolset.FormatForModel(new ActionInvocationResult(ActionInvocationStatus.Succeeded, Output: JsonSerializer.SerializeToElement(new { id = 1 })));
 
         PlatformJson.Parse(text).TryGetProperty("truncated", out _).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("demo_read", true)]
+    [InlineData("demo_count", false)]
+    [InlineData("mcp_gone_tool", true)]
+    public async Task Outside_text_is_assumed_unless_a_known_action_rules_it_out(string tool, bool expected)
+    {
+        var toolset = await ActionToolset.CreateAsync(new FixedActions(new DemoAction("demo.read", true), new DemoAction("demo.count", false)), TestContext.Current.CancellationToken);
+        List<ChatMessage> messages = [new(ChatRole.User, "查一下"), new(ChatRole.Assistant, [new FunctionCallContent("1", tool, null)])];
+
+        toolset.HasOutsideText(messages).Should().Be(expected);
+    }
+
+    private sealed class DemoAction(string key, bool returnsOutsideText) : PlatformAction<object, string>
+    {
+        public override string Key => key;
+
+        public override string ModuleKey => "demo";
+
+        public override string Title => key;
+
+        public override string Description => key;
+
+        public override string RequiredFeature => "demo.view";
+
+        public override bool ReturnsOutsideText => returnsOutsideText;
+
+        protected override Task<string> ExecuteAsync(object input, ActionContext context, CancellationToken cancellationToken) => Task.FromResult(key);
+    }
+
+    private sealed class FixedActions(params IPlatformAction[] actions) : IActionInvoker
+    {
+        public Task<IReadOnlyList<IPlatformAction>> GetAllAsync(CancellationToken cancellationToken = default) => GetAvailableAsync(cancellationToken);
+
+        public Task<IPlatformAction?> FindAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult(actions.FirstOrDefault(a => a.Key == key));
+
+        public Task<IReadOnlyList<IPlatformAction>> GetAvailableAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<IPlatformAction>>(actions);
+
+        public JsonElement GetInputSchema(IPlatformAction action) => JsonSerializer.SerializeToElement(new { type = "object" });
+
+        public Task<ActionInvocationResult> InvokeAsync(string key, JsonElement input, ActionInvocationOptions options, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
     }
 }
