@@ -13,7 +13,7 @@ public sealed partial class ScriptedModel
     public Func<IReadOnlyList<ChatMessage>, ChatOptions?, Task<ChatResponse>> Handler { get; set; }
         = (_, _) => Task.FromResult(Reply("好的。"));
 
-    public static ChatResponse Reply(string text, long inputTokens = 100, long outputTokens = 20) => new(new ChatMessage(ChatRole.Assistant, text))
+    public static ChatResponse Reply(string text, long inputTokens = 100, long outputTokens = 20) => new(new ChatMessage(ChatRole.Assistant, text) { MessageId = Guid.NewGuid().ToString("N") })
     {
         FinishReason = ChatFinishReason.Stop,
         Usage = new UsageDetails { InputTokenCount = inputTokens, OutputTokenCount = outputTokens },
@@ -28,7 +28,8 @@ public sealed partial class ScriptedModel
         }
 
         contents.Add(new FunctionCallContent($"call-{Guid.NewGuid():N}", tool, arguments));
-        return new ChatResponse(new ChatMessage(ChatRole.Assistant, contents))
+        // 真实的服务每条回复都带消息编号，合并流式更新时的归属和没有编号时不同。
+        return new ChatResponse(new ChatMessage(ChatRole.Assistant, contents) { MessageId = Guid.NewGuid().ToString("N") })
         {
             FinishReason = ChatFinishReason.ToolCalls,
             Usage = new UsageDetails { InputTokenCount = inputTokens, OutputTokenCount = outputTokens },

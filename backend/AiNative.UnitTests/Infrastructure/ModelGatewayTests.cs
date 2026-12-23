@@ -25,7 +25,7 @@ public sealed class ModelGatewayTests
 
             gateway.Default.Provider.Should().Be(ModelGateway.DemoProvider);
             gateway.HasProvider("anthropic").Should().BeFalse();
-            gateway.GetClient("demo", "demo").Should().BeOfType<DemoChatClient>();
+            gateway.GetClient("demo", "demo").GetService(typeof(DemoChatClient)).Should().NotBeNull();
         }
         finally
         {

@@ -205,25 +205,36 @@ internal sealed class AgentRunRecovery(
     }
 
     /// <summary>
-    /// 在审批所属的空间里更新它并通知申请人，同一个事务。更新落空（已被别人处理）时什么也不做。
+    /// 在审批所属的空间里更新它并通知申请人，同一个事务。更新落空（已被别人处理）时什么也不做；
+    /// 一条处理不了只记日志，不耽误其他审批，下一轮再试。
     /// </summary>
-    private Task<bool> SettleApprovalAsync(
+    private async Task<bool> SettleApprovalAsync(
         Guid tenantId,
         Guid approvalId,
         Func<IQueryable<Approval>, DateTimeOffset, Task<int>> settle,
         string outcome,
         string idempotencyKey,
         CancellationToken cancellationToken)
-        => tenantScopes.RunAsync(tenantId, Actor.System, [], sp => UnitOfWork.RunAsync(sp, async () =>
+    {
+        try
         {
-            var approvals = sp.GetRequiredService<AppDbContext>().Approvals.Where(a => a.Id == approvalId);
-            if (await settle(approvals, clock.GetUtcNow()).ConfigureAwait(false) == 0)
+            return await tenantScopes.RunAsync(tenantId, Actor.System, [], sp => UnitOfWork.RunAsync(sp, async () =>
             {
-                return false;
-            }
+                var approvals = sp.GetRequiredService<AppDbContext>().Approvals.Where(a => a.Id == approvalId);
+                if (await settle(approvals, clock.GetUtcNow()).ConfigureAwait(false) == 0)
+                {
+                    return false;
+                }
 
-            var approval = await approvals.AsNoTracking().FirstAsync(cancellationToken).ConfigureAwait(false);
-            await ApprovalEvents.AnnounceAsync(sp, approval, outcome, idempotencyKey, cancellationToken).ConfigureAwait(false);
-            return true;
-        }, cancellationToken));
+                var approval = await approvals.AsNoTracking().FirstAsync(cancellationToken).ConfigureAwait(false);
+                await ApprovalEvents.AnnounceAsync(sp, approval, outcome, idempotencyKey, cancellationToken).ConfigureAwait(false);
+                return true;
+            }, cancellationToken)).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(ex, "Failed to settle approval {ApprovalId}", approvalId);
+            return false;
+        }
+    }
 }

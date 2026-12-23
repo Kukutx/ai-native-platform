@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace AiNative.UnitTests.Infrastructure;
 
-public sealed class FallbackChatClientTests
+public sealed class GatewayChatClientTests
 {
     private static readonly ChatMessage[] Question = [new(ChatRole.User, "你好")];
 
@@ -29,6 +29,7 @@ public sealed class FallbackChatClientTests
 
         response.Text.Should().Be("answer of second");
         response.ServedBy("a", "first").Should().Be(new ModelSelection("b", "second"));
+        response.Messages.Should().ContainSingle().Which.AdditionalProperties.Should().BeNullOrEmpty("消息会随对话保存，不该夹带网关的记号");
         _second.Requests.Should().ContainSingle().Which.Options!.ModelId.Should().Be("second");
         _second.Requests[0].Options!.MaxOutputTokens.Should().Be(7, "其余选项原样带过去");
     }
@@ -120,6 +121,62 @@ public sealed class FallbackChatClientTests
         _second.Requests.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_model_that_gives_no_sign_of_life_is_given_up_when_another_one_is_left(bool streaming)
+    {
+        _first.Hang = true;
+        _second.Delay = TimeSpan.FromMilliseconds(150);
+        var client = Client(patience: TimeSpan.FromMilliseconds(50));
+
+        (await AskAsync(client, streaming)).Text.Should().Be("answer of second", "最后一个没有时限");
+        _second.Delay = TimeSpan.Zero;
+        await AskAsync(client, streaming);
+
+        _first.Requests.Should().HaveCount(1, "没有回应也算故障，要休息");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_slow_answer_is_not_cut_off_once_the_model_has_responded(bool streaming)
+    {
+        _first.DelayAfterFirst = TimeSpan.FromMilliseconds(150);
+
+        (await AskAsync(Client(patience: TimeSpan.FromMilliseconds(50)), streaming)).Text.Should().Be("answer of first");
+    }
+
+    [Fact]
+    public async Task A_provider_that_timed_out_is_reported_as_a_timeout_and_not_as_a_cancellation()
+    {
+        _first.Fail = () => new TaskCanceledException("the provider's own limit");
+        _second.Fail = () => new TaskCanceledException("the provider's own limit");
+
+        var ask = () => AskAsync(Client());
+
+        await ask.Should().ThrowAsync<TimeoutException>().WithMessage("*a/first*");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_client_that_fails_before_it_streams_is_replaced_too(bool streaming)
+    {
+        _first.FailOnCall = true;
+
+        (await AskAsync(Client(), streaming)).Text.Should().Be("answer of second");
+    }
+
+    [Fact]
+    public async Task A_whole_answer_that_breaks_halfway_is_asked_again()
+    {
+        _first.FailAfter = 2;
+        _first.Fail = () => new IOException("connection lost");
+
+        (await AskAsync(Client())).Text.Should().Be("answer of second", "还没交出去的半截回复不算数");
+    }
+
     [Fact]
     public async Task An_answer_that_already_started_is_not_started_again_by_another_model()
     {
@@ -154,7 +211,7 @@ public sealed class FallbackChatClientTests
             updates.Add(update);
         }
 
-        updates.Should().OnlyContain(u => u.ModelId == "second");
+        updates.Where(u => u.Contents.Count > 0).Should().OnlyContain(u => u.ModelId == "second");
         updates.ToChatResponse().Text.Should().Be("answer of second");
     }
 
@@ -184,6 +241,28 @@ public sealed class FallbackChatClientTests
     }
 
     [Fact]
+    public async Task Call_ids_of_other_models_are_made_acceptable_to_anthropic()
+    {
+        var client = new SafeCallIdsChatClient(_first);
+        ChatMessage[] history =
+        [
+            new(ChatRole.Assistant, [new FunctionCallContent("functions.search:0", "search"), new FunctionCallContent("toolu_01-a", "search")]),
+            new(ChatRole.Tool, [new FunctionResultContent("functions.search:0", "found"), new FunctionResultContent("toolu_01-a", "found")]),
+        ];
+
+        await AskAsync(client, streaming: true, history: history);
+        await AskAsync(client, history: history);
+
+        foreach (var contents in _first.Requests.Select(r => r.Messages.SelectMany(m => m.Contents).ToList()))
+        {
+            contents.OfType<FunctionCallContent>().Select(c => c.CallId).Should().Equal("functions_search_0", "toolu_01-a");
+            contents.OfType<FunctionResultContent>().Select(c => c.CallId).Should().Equal("functions_search_0", "toolu_01-a");
+        }
+
+        history[0].Contents.OfType<FunctionCallContent>().First().CallId.Should().Be("functions.search:0", "调用方手里的历史不改");
+    }
+
+    [Fact]
     public void Fallbacks_come_from_the_provider_and_unusable_ones_are_skipped()
     {
         ModelProviderOptions Local(params ModelFallbackOptions[] fallbacks) => new() { Kind = "openai", BaseUrl = "http://localhost:1/v1", Fallbacks = [.. fallbacks] };
@@ -196,16 +275,24 @@ public sealed class FallbackChatClientTests
                 {
                     ["main"] = Local(new ModelFallbackOptions { Provider = "spare", Model = "s" }),
                     ["spare"] = Local(),
-                    ["alone"] = Local(new ModelFallbackOptions { Provider = "missing", Model = "x" }, new ModelFallbackOptions { Provider = "spare" }, new ModelFallbackOptions { Provider = "alone", Model = "m" }),
+                    ["wrong"] = new ModelProviderOptions { Kind = "openai", BaseUrl = "spare.example.com/v1" },
+                    ["Alone"] = Local(
+                        new ModelFallbackOptions { Provider = "missing", Model = "x" },
+                        new ModelFallbackOptions { Provider = "wrong", Model = "x" },
+                        new ModelFallbackOptions { Provider = "spare" },
+                        new ModelFallbackOptions { Provider = "alone", Model = "m" }),
                 },
             }),
             [new OpenAiChatClientFactory(), new DemoChatClientFactory()],
             _clock,
             NullLogger<ModelGateway>.Instance);
 
-        gateway.GetClient("main", "m").Should().BeOfType<FallbackChatClient>().And.BeSameAs(gateway.GetClient("MAIN", "m"));
-        gateway.GetClient("spare", "s").Should().NotBeOfType<FallbackChatClient>("没给它配备用模型，内容就不会发给别处");
-        gateway.GetClient("alone", "m").Should().NotBeOfType<FallbackChatClient>();
+        Targets("MAIN", "m").Should().Equal([new ModelSelection("main", "m"), new ModelSelection("spare", "s")], "名称统一成配置里的写法");
+        gateway.GetClient("main", "m").Should().BeSameAs(gateway.GetClient("MAIN", "m"));
+        Targets("spare", "s").Should().Equal([new ModelSelection("spare", "s")], "没给它配备用模型，内容就不会发给别处");
+        Targets("alone", "m").Should().Equal(new ModelSelection("Alone", "m"));
+
+        IEnumerable<ModelSelection> Targets(string provider, string model) => gateway.GetClient(provider, model).Should().BeOfType<GatewayChatClient>().Subject.Targets;
     }
 
     private static IEnumerable<string> Reasoning(FakeModel.Request request)
@@ -219,9 +306,10 @@ public sealed class FallbackChatClientTests
             : await client.GetResponseAsync(history ?? Question, options, cancellationToken ?? Ct);
     }
 
-    private FallbackChatClient Client() => new(
+    private GatewayChatClient Client(TimeSpan? patience = null) => new(
         [new ModelCandidate(new ModelSelection("a", "first"), _first), new ModelCandidate(new ModelSelection("b", "second"), _second)],
         new ModelRests(TimeSpan.FromMinutes(1), _clock),
+        patience ?? TimeSpan.FromMinutes(5),
         NullLogger.Instance);
 
     private sealed class SettableClock : TimeProvider
@@ -240,27 +328,39 @@ public sealed class FallbackChatClientTests
         public Func<Exception>? Fail { get; set; }
 
         /// <summary>
-        /// 流式时先给出这么多次更新再失败：第 1 次还没有内容。
+        /// 先给出这么多次更新再失败：第 1 次还没有内容。
         /// </summary>
         public int FailAfter { get; set; }
 
+        public bool FailOnCall { get; set; }
+
+        public bool Hang { get; set; }
+
+        public TimeSpan Delay { get; set; }
+
+        public TimeSpan DelayAfterFirst { get; set; }
+
         public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+            => await GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
+
+        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
         {
             Requests.Add(new Request([.. messages], options));
-            await Task.Yield();
-            return Fail is { } fail
-                ? throw fail()
-                : new ChatResponse(new ChatMessage(ChatRole.Assistant, [Thoughts(), new TextContent($"answer of {name}")])) { ModelId = name };
+            return FailOnCall ? throw new InvalidOperationException("cannot build the request") : StreamAsync(cancellationToken);
         }
 
-        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
-            IEnumerable<ChatMessage> messages,
-            ChatOptions? options = null,
-            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
         {
-            Requests.Add(new Request([.. messages], options));
-            await Task.Yield();
+        }
+
+        // 和真实的服务一样，每次更新都带消息编号。
+        private async IAsyncEnumerable<ChatResponseUpdate> StreamAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            var id = Guid.NewGuid().ToString("N");
             AIContent[][] parts = [[new TextContent(string.Empty)], [new TextContent("answer ")], [new TextContent("of "), new TextContent(name)], [Thoughts()], [new UsageContent(new UsageDetails { InputTokenCount = 1 })]];
+            await Task.Delay(Hang ? Timeout.InfiniteTimeSpan : Delay, cancellationToken);
             for (var i = 0; i < parts.Length; i++)
             {
                 if (Fail is { } fail && i == FailAfter)
@@ -268,14 +368,13 @@ public sealed class FallbackChatClientTests
                     throw fail();
                 }
 
-                yield return new ChatResponseUpdate(ChatRole.Assistant, [.. parts[i]]) { ModelId = name };
+                if (i == 1)
+                {
+                    await Task.Delay(DelayAfterFirst, cancellationToken);
+                }
+
+                yield return new ChatResponseUpdate(ChatRole.Assistant, [.. parts[i]]) { ModelId = name, MessageId = id };
             }
-        }
-
-        public object? GetService(Type serviceType, object? serviceKey = null) => null;
-
-        public void Dispose()
-        {
         }
 
         private TextReasoningContent Thoughts() => new($"thoughts of {name}") { ProtectedData = "sig" };

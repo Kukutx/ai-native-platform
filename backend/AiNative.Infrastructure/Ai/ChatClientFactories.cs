@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.Text.RegularExpressions;
 using Anthropic;
 using Microsoft.Extensions.AI;
 using OpenAI;
@@ -39,8 +40,44 @@ internal sealed class AnthropicChatClientFactory : IChatClientFactory
             client = client.WithOptions(o => o with { BaseUrl = baseUrl });
         }
 
-        return client.AsIChatClient(model);
+        return new SafeCallIdsChatClient(client.AsIChatClient(model));
     }
+}
+
+/// <summary>
+/// Anthropic 只接受由字母、数字、下划线和连字符组成的调用编号。对话历史里可能有别的模型给的编号
+/// （例如 functions.search:0），原样发过去整个请求都会被拒绝，所以把其余字符换成下划线。
+/// </summary>
+internal sealed partial class SafeCallIdsChatClient(IChatClient inner) : DelegatingChatClient(inner)
+{
+    public override Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+        => base.GetResponseAsync(messages.Select(Safe), options, cancellationToken);
+
+    public override IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+        => base.GetStreamingResponseAsync(messages.Select(Safe), options, cancellationToken);
+
+    private static ChatMessage Safe(ChatMessage message)
+    {
+        if (!message.Contents.Any(c => c is FunctionCallContent call && Unsafe().IsMatch(call.CallId) || c is FunctionResultContent result && Unsafe().IsMatch(result.CallId)))
+        {
+            return message;
+        }
+
+        var safe = message.Clone();
+        safe.Contents =
+        [
+            .. message.Contents.Select(c => c switch
+            {
+                FunctionCallContent call => new FunctionCallContent(Unsafe().Replace(call.CallId, "_"), call.Name, call.Arguments),
+                FunctionResultContent result => new FunctionResultContent(Unsafe().Replace(result.CallId, "_"), result.Result),
+                _ => c,
+            }),
+        ];
+        return safe;
+    }
+
+    [GeneratedRegex("[^a-zA-Z0-9_-]")]
+    private static partial Regex Unsafe();
 }
 
 /// <summary>

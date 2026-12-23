@@ -10,7 +10,7 @@ namespace AiNative.Infrastructure.Ai;
 
 /// <summary>
 /// 多模型网关实现：按配置的提供方创建并缓存 IChatClient，统一计价。
-/// 默认提供方没有配置密钥时自动回退到演示模型，保证开箱可用；配置了备用模型的提供方，出错时由 <see cref="FallbackChatClient"/> 换下一个。
+/// 默认提供方没有配置密钥时自动回退到演示模型，保证开箱可用。换备用模型见 <see cref="GatewayChatClient"/>。
 /// </summary>
 internal sealed class ModelGateway : IModelGateway
 {
@@ -86,17 +86,36 @@ internal sealed class ModelGateway : IModelGateway
             throw new ConflictException("model.provider_unavailable", $"模型提供方 {provider} 未配置或缺少密钥。");
         }
 
-        return _clients.GetOrAdd((provider.ToLowerInvariant(), model), key =>
+        return _clients.GetOrAdd((provider.ToLowerInvariant(), model), _ =>
         {
-            List<ModelSelection> targets =
-            [
-                new(provider, model),
-                .. _providers[provider].Fallbacks.Where(f => HasProvider(f.Provider) && !string.IsNullOrWhiteSpace(f.Model)).Select(f => new ModelSelection(f.Provider, f.Model)),
-            ];
-            List<ModelCandidate> candidates = [.. targets.Distinct().Select(t => new ModelCandidate(t, Create(t)))];
-            return candidates.Count == 1 ? candidates[0].Client : new FallbackChatClient(candidates, _rests, _logger);
+            var main = Named(provider, model);
+            List<ModelCandidate> candidates = [new(main, Create(main))];
+            foreach (var spare in _providers[provider].Fallbacks
+                .Where(f => HasProvider(f.Provider) && !string.IsNullOrWhiteSpace(f.Model))
+                .Select(f => Named(f.Provider, f.Model))
+                .Where(t => t != main)
+                .Distinct())
+            {
+                try
+                {
+                    candidates.Add(new ModelCandidate(spare, Create(spare)));
+                }
+                catch (Exception ex)
+                {
+                    // 备用模型配错了（例如地址不是网址）不能连累正常的主模型。
+                    _logger.LogWarning(ex, "Fallback {Fallback}/{Model} of provider {Provider} cannot be used and will be skipped.", spare.Provider, spare.Model, main.Provider);
+                }
+            }
+
+            return new GatewayChatClient(candidates, _rests, _options.FallbackAfter, _logger);
         });
     }
+
+    /// <summary>
+    /// 提供方名称不分大小写，统一成配置里的写法：用量按名称汇总，推理内容也按名称认主人。
+    /// </summary>
+    private ModelSelection Named(string provider, string model)
+        => new(_providers.Keys.First(k => string.Equals(k, provider, StringComparison.OrdinalIgnoreCase)), model);
 
     private IChatClient Create(ModelSelection target)
     {

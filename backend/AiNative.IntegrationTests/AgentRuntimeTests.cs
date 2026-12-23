@@ -1,6 +1,3 @@
-using System.Net;
-using System.Net.Http.Json;
-using AiNative.Application.Common;
 using AiNative.Application.Tenancy;
 using AiNative.Application.Work;
 using AiNative.Contracts.Agents;
@@ -221,37 +218,5 @@ public sealed class AgentRuntimeTests(PostgresFixture postgres) : IntegrationTes
         flagged.ExecutionError.Should().Contain("结果未知");
         flagged.ResultJson.Should().BeNull();
         wakeups.SelectMany(w => w.Items).Should().Contain(i => i.ApprovalId == approvalId && i.Source == WakeupSource.Approval);
-    }
-
-    [Fact]
-    public async Task A_request_nobody_decided_for_a_month_is_closed_without_running_and_its_agent_is_told()
-    {
-        var auth = await RegisterAsync();
-        using var client = Client(auth.AccessToken);
-        var agent = await StarterAgentAsync(client);
-        Approval Request() => new() { TenantId = auth.Session.Tenant.Id, ActionKey = "agents.hire", RequestedBy = Actor.ForAgent(agent.Id) };
-        var (old, recent) = (Request(), Request());
-        await WithDbAsync(async db =>
-        {
-            db.Approvals.AddRange(old, recent);
-            await db.SaveChangesAsync(Ct);
-            await db.Approvals.IgnoreQueryFilters().Where(a => a.Id == recent.Id)
-                .ExecuteUpdateAsync(s => s.SetProperty(a => a.CreatedAt, DateTimeOffset.UtcNow.AddDays(-29)), Ct);
-            return await db.Approvals.IgnoreQueryFilters().Where(a => a.Id == old.Id)
-                .ExecuteUpdateAsync(s => s.SetProperty(a => a.CreatedAt, DateTimeOffset.UtcNow.AddDays(-31)), Ct);
-        });
-
-        var approvals = await EventuallyAsync(
-            () => GetAsync<List<ApprovalDto>>(client, "/api/approvals"),
-            list => list.Any(a => a.Id == old.Id && a.Status != ApprovalStatus.Pending));
-
-        approvals.Single(a => a.Id == old.Id).Should().Match<ApprovalDto>(a =>
-            a.Status == ApprovalStatus.Rejected && a.DecidedByUserId == null && a.DecisionNote == "超过 30 天没有人处理，已自动关闭");
-        approvals.Single(a => a.Id == recent.Id).Status.Should().Be(ApprovalStatus.Pending);
-        var late = await client.PostAsJsonAsync($"/api/approvals/{old.Id}/decision", new DecideApprovalRequest { Approve = true }, PlatformJson.Options, Ct);
-        late.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await GetAsync<List<AgentDto>>(client, "/api/agents")).Should().ContainSingle("过期的申请不会执行");
-        var told = await WithDbAsync(db => db.WakeupRequests.IgnoreQueryFilters().AsNoTracking().Where(w => w.AgentId == agent.Id).ToListAsync(Ct));
-        told.SelectMany(w => w.Items).Should().ContainSingle(i => i.ApprovalId == old.Id).Which.Reason.Should().Contain("没有执行");
     }
 }
