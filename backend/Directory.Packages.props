@@ -31,6 +31,9 @@
          Remove this line once IdentityModel requires a fixed version. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="NSwag.AspNetCore" Version="14.7.1" />
+    <!-- Transitive (NSwag.Core.Yaml requires 16.3.0, 14.8.0 included): versions before 18.1.2 have the high-severity advisory GHSA-r5w3-c3gf-w53h.
+         The API document is served as JSON only, so NSwag never calls it. Remove this line once NSwag requires a fixed version. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageVersion Include="AspNetCore.HealthChecks.Npgsql" Version="9.0.0" />
