@@ -33,8 +33,9 @@ function ChatWorkbench() {
   const title = selected ? (current?.title ?? '对话') : '新对话';
   useDocumentTitle(title);
 
+  // 高度固定为一屏（手机上减去顶栏的 3rem），只有消息区滚动：跟着内容长高的话，整页一起滚，标题、历史对话和输入框都会滚出画面。
   return (
-    <div className='flex min-h-0 flex-1'>
+    <div className='flex h-[calc(100dvh-3rem)] shrink-0 md:h-dvh'>
       <aside className='hidden w-64 shrink-0 flex-col border-r md:flex'>
         <ConversationList selected={selected} onOpen={open} />
       </aside>
