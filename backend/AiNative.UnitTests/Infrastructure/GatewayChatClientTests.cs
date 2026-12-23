@@ -309,6 +309,7 @@ public sealed class GatewayChatClientTests
         }
 
         history[0].Contents.OfType<FunctionCallContent>().First().CallId.Should().Be("functions.search:0", "调用方手里的历史不改");
+        new AnthropicChatClientFactory().Create(new ModelProviderOptions { Kind = "anthropic", ApiKey = "test" }, "m").Should().BeOfType<SafeCallIdsChatClient>();
     }
 
     [Fact]
