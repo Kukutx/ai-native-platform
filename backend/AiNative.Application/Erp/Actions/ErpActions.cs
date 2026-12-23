@@ -86,8 +86,6 @@ internal sealed class GetErpSummaryAction(IRequestDispatcher dispatcher) : Platf
 
     public override string RequiredFeature => ErpFeatures.View;
 
-    public override bool ReturnsOutsideText => false;
-
     public override bool IsMutation => false;
 
     protected override Task<ErpSummaryDto> ExecuteAsync(GetErpSummaryInput input, ActionContext context, CancellationToken cancellationToken)

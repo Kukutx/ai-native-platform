@@ -20,7 +20,7 @@ using Microsoft.Extensions.Logging;
 namespace AiNative.Application.Chat;
 
 /// <summary>
-/// 工作台对话：流式输出文本，模型可以调用当前成员有权限的平台动作（权限与界面操作完全一致）。
+/// 工作台对话：流式输出文本，模型可以调用当前成员有权限的平台动作（权限与界面操作一致，高风险动作要成员确认后才执行）。
 /// </summary>
 public interface IChatService
 {
@@ -112,8 +112,7 @@ internal sealed class ChatTurnRunner(
     private const int MaxHistoryMessages = 60;
     private const int MaxHistoryChars = 120_000;
 
-    private const string NeedsConfirmation =
-        "这段对话读过外来资料，这个操作要由成员确认后才会执行，已提交到「审批」。告诉对方去那里核对参数后批准；不要重复提交，也不要说已经完成。";
+    public static string LockKey(Guid conversationId) => $"conversation-turn:{conversationId}";
 
     public async Task RunAsync(Guid conversationId, string text, ChannelWriter<ChatStreamEvent> output, CancellationToken cancellationToken)
     {
@@ -125,7 +124,7 @@ internal sealed class ChatTurnRunner(
             : null;
 
         // 同一对话同时只跑一轮：消息序号按顺序分配，两轮交错还会打乱工具调用与结果的配对。
-        await using var turn = await locks.TryAcquireAsync($"conversation-turn:{conversation.Id}", cancellationToken).ConfigureAwait(false)
+        await using var turn = await locks.TryAcquireAsync(LockKey(conversation.Id), cancellationToken).ConfigureAwait(false)
                                ?? throw new ConflictException("conversation.busy", "上一条消息还在回复中，请等它完成后再发送。");
 
         var recent = await db.ConversationMessages.AsNoTracking().Where(m => m.ConversationId == conversation.Id)
@@ -168,8 +167,6 @@ internal sealed class ChatTurnRunner(
                 }
             }
 
-            // 只看模型作出这一步决定之前已经读到的内容：同一步里一起发起的查询，结果它还没看到。
-            var afterOutsideText = toolset.HasOutsideText(messages);
             var response = updates.ToChatResponse();
             await RecordCostAsync(conversation.Id, provider, model, response.Usage, cancellationToken).ConfigureAwait(false);
             foreach (var message in response.Messages)
@@ -194,16 +191,9 @@ internal sealed class ChatTurnRunner(
                     cancellationToken).ConfigureAwait(false);
                 var result = action is null
                     ? new ActionInvocationResult(ActionInvocationStatus.NotFound, Error: $"没有名为 {call.Name} 的工具。")
-                    : await ActionToolset.InvokeAsync(
-                        scopes,
-                        tenant.TenantId,
-                        tenant.Actor,
-                        tenant.Features,
-                        action.Key,
-                        call.Arguments,
-                        new ActionInvocationOptions { AfterOutsideText = afterOutsideText, Rationale = Rationale(response.Text) },
-                        cancellationToken).ConfigureAwait(false);
-                var formatted = ActionToolset.FormatForModel(result, NeedsConfirmation);
+                    : await ActionToolset.InvokeAsync(scopes, tenant.TenantId, tenant.Actor, tenant.Features, action.Key, call.Arguments, new ActionInvocationOptions { ByModelForMember = true }, cancellationToken)
+                        .ConfigureAwait(false);
+                var formatted = ActionToolset.FormatForModel(result);
                 await output.WriteAsync(
                     new ChatStreamEvent("tool_result", CallId: call.CallId, ActionKey: actionKey, Data: PlatformJson.Parse(formatted)),
                     cancellationToken).ConfigureAwait(false);
@@ -282,9 +272,6 @@ internal sealed class ChatTurnRunner(
         });
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
-
-    private static string? Rationale(string? text)
-        => string.IsNullOrWhiteSpace(text) ? null : text.Length <= 2000 ? text.Trim() : text[..2000] + "…";
 
     private static string GeneralAssistantPrompt(string userName)
     {

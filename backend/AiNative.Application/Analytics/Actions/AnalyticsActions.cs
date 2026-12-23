@@ -20,8 +20,6 @@ internal sealed class ListMetricsAction(IRequestDispatcher dispatcher) : Platfor
 
     public override string RequiredFeature => AnalyticsFeatures.View;
 
-    public override bool ReturnsOutsideText => false;
-
     public override bool IsMutation => false;
 
     protected override Task<IReadOnlyList<MetricDefinitionDto>> ExecuteAsync(ListMetricsInput input, ActionContext context, CancellationToken cancellationToken)

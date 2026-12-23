@@ -189,8 +189,6 @@ internal sealed class GetCrmPipelineAction(IRequestDispatcher dispatcher) : Plat
 
     public override string RequiredFeature => CrmFeatures.View;
 
-    public override bool ReturnsOutsideText => false;
-
     public override bool IsMutation => false;
 
     protected override async Task<CrmPipelineSummary> ExecuteAsync(GetCrmPipelineInput input, ActionContext context, CancellationToken cancellationToken)

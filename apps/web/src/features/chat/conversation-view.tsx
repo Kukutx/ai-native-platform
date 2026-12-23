@@ -16,6 +16,7 @@ import { errorMessage } from '@/lib/errors';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 import { ToolCallChip } from './tool-call-chip';
+import { ToolCallConfirm } from './tool-call-confirm';
 
 interface Draft {
   user: string;
@@ -131,7 +132,7 @@ export function ConversationView({
               )}
             </div>
           ) : null}
-          {messages.data?.map((message) => <MessageBubble key={message.id} message={message} />)}
+          {messages.data?.map((message) => <MessageBubble key={message.id} message={message} conversationId={activeId!} busy={!!draft} />)}
           {draft ? (
             <>
               <Bubble role='user'>{draft.user}</Bubble>
@@ -186,7 +187,7 @@ export function ConversationView({
   );
 }
 
-function MessageBubble({ message }: { message: ChatMessageDto }) {
+function MessageBubble({ message, conversationId, busy }: { message: ChatMessageDto; conversationId: string; busy: boolean }) {
   const role = message.role === 'user' ? 'user' : 'assistant';
   return (
     <Bubble role={role}>
@@ -199,6 +200,11 @@ function MessageBubble({ message }: { message: ChatMessageDto }) {
       ) : null}
       {/* 模型的回复按 Markdown 显示；用户自己输入的内容照原样显示。 */}
       {role === 'user' ? message.text : <Markdown>{message.text}</Markdown>}
+      {message.toolCalls
+        .filter((call) => call.status === 'needs_confirmation')
+        .map((call) => (
+          <ToolCallConfirm key={call.callId} conversationId={conversationId} call={call} disabled={busy} />
+        ))}
     </Bubble>
   );
 }

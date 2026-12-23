@@ -46,6 +46,7 @@ internal sealed class ActionQueryHandlers(IActionInvoker invoker) :
         ActionInvocationStatus.Forbidden => "forbidden",
         ActionInvocationStatus.NotFound => "not_found",
         ActionInvocationStatus.InvalidInput => "invalid_input",
+        ActionInvocationStatus.NeedsConfirmation => "needs_confirmation",
         _ => "failed",
     };
 }

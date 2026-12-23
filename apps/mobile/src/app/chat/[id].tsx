@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { sessionCan, type ChatMessageDto } from '@ainative/api-client';
-import { Muted } from '@/components/ui';
+import { sessionCan, type ChatMessageDto, type ToolCallDto } from '@ainative/api-client';
+import { Button, Muted } from '@/components/ui';
 import { getApi, streamChat } from '@/lib/api';
 import { toolStatus } from '@/lib/labels';
 import { usePalette } from '@/lib/theme';
@@ -16,7 +16,7 @@ interface Draft {
   tools: { callId: string; actionKey: string; status?: string }[];
 }
 
-type Row = { key: string; role: 'user' | 'assistant'; text: string; tools: { callId: string; actionKey: string; status?: string }[] };
+type Row = { key: string; role: 'user' | 'assistant'; text: string; tools: { callId: string; actionKey: string; status?: string }[]; confirm: ToolCallDto[] };
 
 function toRows(messages: ChatMessageDto[], draft: Draft | null): Row[] {
   const rows: Row[] = messages.map((m) => ({
@@ -24,10 +24,11 @@ function toRows(messages: ChatMessageDto[], draft: Draft | null): Row[] {
     role: m.role === 'user' ? 'user' : 'assistant',
     text: m.text ?? '',
     tools: m.toolCalls.map((c) => ({ callId: c.callId, actionKey: c.actionKey, status: c.status })),
+    confirm: m.toolCalls.filter((c) => c.status === 'needs_confirmation'),
   }));
   if (draft) {
-    rows.push({ key: 'draft-user', role: 'user', text: draft.user, tools: [] });
-    rows.push({ key: 'draft-assistant', role: 'assistant', text: draft.text || '…', tools: draft.tools });
+    rows.push({ key: 'draft-user', role: 'user', text: draft.user, tools: [], confirm: [] });
+    rows.push({ key: 'draft-assistant', role: 'assistant', text: draft.text || '…', tools: draft.tools, confirm: [] });
   }
 
   return rows;
@@ -151,6 +152,9 @@ export default function ChatScreen() {
                 </View>
               ) : null}
               <Text style={{ color: item.role === 'user' ? p.primaryText : p.text, fontSize: 15, lineHeight: 22 }}>{item.text}</Text>
+              {item.confirm.map((call) => (
+                <ConfirmCard key={call.callId} conversationId={conversationId!} call={call} disabled={!!draft} />
+              ))}
             </View>
           </View>
         )}
@@ -177,6 +181,37 @@ export default function ChatScreen() {
   );
 }
 
+/** 助手提交的高风险操作：写明动作和参数，本人点「执行」才会运行。 */
+function ConfirmCard({ conversationId, call, disabled }: { conversationId: string; call: ToolCallDto; disabled: boolean }) {
+  const p = usePalette();
+  const queryClient = useQueryClient();
+  const actions = useQuery({ queryKey: ['actions'], queryFn: ({ signal }) => getApi().actions.list(signal) });
+  const title = actions.data?.find((a) => a.key === call.actionKey)?.title ?? call.actionKey;
+  const confirm = useMutation({
+    mutationFn: (approve: boolean) => getApi().conversations.confirmToolCall(conversationId, call.callId, { approve }),
+    onSuccess: (done) => {
+      if (done.status !== 'succeeded' && done.status !== 'declined') {
+        Alert.alert('没有执行成功', (done.result as { error?: string } | undefined)?.error ?? title);
+      }
+    },
+    onError: (error) => Alert.alert('没有执行', error instanceof Error ? error.message : '网络异常'),
+    // 失败也刷新：可能已在别的设备上处理过，或者对话已经继续。
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['messages', conversationId] }),
+  });
+
+  return (
+    <View style={[styles.confirm, { backgroundColor: p.card, borderColor: p.border }]}>
+      <Text style={{ color: p.text, fontSize: 15, fontWeight: '600' }}>{title}</Text>
+      <Muted>还没有执行。核对下面的内容，没问题再点「执行」。</Muted>
+      <Text style={[styles.confirmArguments, { color: p.muted, backgroundColor: p.bubble }]}>{JSON.stringify(call.arguments, null, 2)}</Text>
+      <View style={styles.confirmButtons}>
+        <Button title='执行' onPress={() => confirm.mutate(true)} loading={confirm.isPending} disabled={disabled} style={styles.flex} />
+        <Button title='不执行' variant='outline' onPress={() => confirm.mutate(false)} disabled={disabled || confirm.isPending} style={styles.flex} />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { padding: 16, gap: 12, flexGrow: 1 },
@@ -187,6 +222,9 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: '85%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, gap: 6 },
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   tool: { fontSize: 11, borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }) },
+  confirm: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
+  confirmArguments: { fontSize: 12, borderRadius: 8, padding: 8, fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }) },
+  confirmButtons: { flexDirection: 'row', gap: 8 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
   input: { flex: 1, maxHeight: 140, minHeight: 42, borderWidth: 1, borderRadius: 21, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, fontSize: 15 },
   send: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },

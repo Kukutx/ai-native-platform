@@ -11,7 +11,7 @@ public enum ApprovalPolicy
     None = 0,
 
     /// <summary>
-    /// 智能体发起时必须人工审批；人直接操作不受影响。对话里模型读过外来文字之后代成员发起的也要确认。
+    /// 智能体发起时必须人工审批；对话里模型代成员发起时要成员本人确认；人在界面上直接操作不受影响。
     /// </summary>
     RequiredForAgents = 1,
 }
@@ -46,13 +46,6 @@ public interface IPlatformAction
     bool IsMutation { get; }
 
     ApprovalPolicy ApprovalPolicy { get; }
-
-    /// <summary>
-    /// 结果里可能带有不是当前成员写的文字（上传的文档、外部系统的返回、别人填的描述、备注和评论）。这类文字里可能藏着写给模型的指令，
-    /// 所以对话读过它之后，高风险动作要由人确认才执行，见 <see cref="ActionInvocationOptions.AfterOutsideText"/>。
-    /// 默认为 true；只有结果全是数字、管理者设定的名称，或者就是这次调用自己写入的内容时才改成 false。
-    /// </summary>
-    bool ReturnsOutsideText { get; }
 
     Type InputType { get; }
 
@@ -110,8 +103,6 @@ public abstract class PlatformAction<TInput, TOutput> : IPlatformAction
     public virtual bool IsMutation => true;
 
     public virtual ApprovalPolicy ApprovalPolicy => ApprovalPolicy.None;
-
-    public virtual bool ReturnsOutsideText => true;
 
     public Type InputType => typeof(TInput);
 

@@ -23,8 +23,6 @@ internal sealed class ListTeamAction(IRequestDispatcher dispatcher) : PlatformAc
 
     public override string RequiredFeature => Features.Agents.View;
 
-    public override bool ReturnsOutsideText => false;
-
     public override bool IsMutation => false;
 
     protected override async Task<IReadOnlyList<TeamMember>> ExecuteAsync(ListTeamInput input, ActionContext context, CancellationToken cancellationToken)
@@ -95,8 +93,6 @@ internal sealed class HireAgentAction(IRequestDispatcher dispatcher) : PlatformA
     public override string Description => "新增一名智能体员工。由智能体发起时需要人工审批，批准后才会真正创建。";
 
     public override string RequiredFeature => Features.Agents.Manage;
-
-    public override bool ReturnsOutsideText => false;
 
     public override ApprovalPolicy ApprovalPolicy => ApprovalPolicy.RequiredForAgents;
 

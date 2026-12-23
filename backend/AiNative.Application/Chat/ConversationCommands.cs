@@ -37,7 +37,7 @@ internal static class ChatMapping
     /// 工具结果保存时是一段 JSON 文本；从 jsonb 读回后变成字符串类型的 JsonElement，两种情况都还原成对象。
     /// 不是合法 JSON 的旧数据原样作为字符串返回。
     /// </summary>
-    private static JsonElement ResultElement(object? value)
+    public static JsonElement ResultElement(object? value)
     {
         var text = value switch
         {
@@ -60,11 +60,15 @@ internal static class ChatMapping
         }
     }
 
+    public static string? StatusOf(JsonElement result)
+        => result.ValueKind == JsonValueKind.Object && result.TryGetProperty("status", out var status) ? status.GetString() : null;
+
     /// <summary>
     /// 把存储的模型消息转换成界面消息：工具结果并入对应的工具调用，工具消息本身不单独展示。
     /// </summary>
     public static IReadOnlyList<ChatMessageDto> ToDtos(IReadOnlyList<ConversationMessage> rows, Func<string, string> actionKeyOf)
     {
+        var lastUserSeq = rows.Where(r => r.Role == ChatRole.User.Value).Select(r => r.Seq).DefaultIfEmpty(-1).Max();
         var results = new Dictionary<string, (JsonElement? Result, string? Status)>(StringComparer.Ordinal);
         foreach (var row in rows.Where(r => r.Role == ChatRole.Tool.Value))
         {
@@ -72,8 +76,10 @@ internal static class ChatMapping
             foreach (var result in message?.Contents.OfType<FunctionResultContent>() ?? [])
             {
                 var element = ResultElement(result.Result);
-                var status = element.ValueKind == JsonValueKind.Object && element.TryGetProperty("status", out var st) ? st.GetString() : null;
-                results[result.CallId] = (element, status);
+                var status = StatusOf(element);
+
+                // 成员没有确认就继续发了消息：这次操作作废，不能再从旧卡片上执行。
+                results[result.CallId] = (element, status == ToolCallStatus.NeedsConfirmation && row.Seq < lastUserSeq ? ToolCallStatus.Expired : status);
             }
         }
 

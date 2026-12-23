@@ -23,6 +23,11 @@ public enum ActionInvocationStatus
     Forbidden = 3,
     NotFound = 4,
     InvalidInput = 5,
+
+    /// <summary>
+    /// 对话里的高风险动作：参数已检查，等成员本人确认后才执行。
+    /// </summary>
+    NeedsConfirmation = 6,
 }
 
 public sealed record ActionInvocationResult(
@@ -62,10 +67,10 @@ public sealed record ActionInvocationOptions
     public IReadOnlyCollection<string> ExtraApprovalRequired { get; init; } = [];
 
     /// <summary>
-    /// 模型代成员发起，并且这段对话里已经有外来文字（<see cref="IPlatformAction.ReturnsOutsideText"/>）：
-    /// 分不清是成员的意思还是那段文字的意思，高风险动作先提交确认，由人看过参数再执行。
+    /// 由模型代成员发起（对话）。模型用的是成员的权限，却分不清成员的要求和它读到的文档、备注、外部系统内容里藏的要求，
+    /// 所以高风险动作（和智能体要审批的是同一批）不直接执行，返回 <see cref="ActionInvocationStatus.NeedsConfirmation"/>。
     /// </summary>
-    public bool AfterOutsideText { get; init; }
+    public bool ByModelForMember { get; init; }
 }
 
 public interface IActionInvoker
@@ -195,6 +200,11 @@ internal sealed class ActionInvoker(
             return new ActionInvocationResult(ActionInvocationStatus.InvalidInput, Error: validationError);
         }
 
+        if (options.ByModelForMember && action.ApprovalPolicy == ApprovalPolicy.RequiredForAgents)
+        {
+            return new ActionInvocationResult(ActionInvocationStatus.NeedsConfirmation);
+        }
+
         if (options.ApprovedBy is null && RequiresApproval(action, options))
         {
             var approval = new Approval
@@ -257,7 +267,7 @@ internal sealed class ActionInvoker(
     {
         if (!tenant.Actor.IsAgent)
         {
-            return options.AfterOutsideText && action.ApprovalPolicy == ApprovalPolicy.RequiredForAgents;
+            return false;
         }
 
         return action.ApprovalPolicy == ApprovalPolicy.RequiredForAgents

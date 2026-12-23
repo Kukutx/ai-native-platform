@@ -1,3 +1,4 @@
+using AiNative.Api.Security;
 using AiNative.Application.Chat;
 using AiNative.Contracts.Chat;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +24,14 @@ public sealed class ConversationsController(IChatService chat) : ApiControllerBa
 
     [HttpGet("{id:guid}/messages")]
     public Task<IReadOnlyList<ChatMessageDto>> Messages(Guid id) => SendAsync(new GetConversationMessagesQuery(id));
+
+    /// <summary>
+    /// 确认或拒绝助手提交的高风险操作。要由成员本人看过参数后决定，所以不接受 API 密钥。
+    /// </summary>
+    [HttpPost("{id:guid}/tool-calls/{callId}/confirmation")]
+    [DenyApiKey]
+    public Task<ToolCallDto> ConfirmToolCall(Guid id, string callId, ConfirmToolCallRequest request)
+        => SendAsync(new ConfirmToolCallCommand(id, callId, request.Approve));
 
     /// <summary>
     /// 发送消息并以 Server-Sent Events 流式返回（实时通道 StreamChat 是等价的 WebSocket 版本）。
