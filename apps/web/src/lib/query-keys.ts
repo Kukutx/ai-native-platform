@@ -79,7 +79,8 @@ export const invalidationMap: Record<string, (id: string) => readonly (readonly 
   project: (id) => [['projects'], ['project', id], ['work-items'], analyticsData],
   run: (id) => [['runs'], ['run', id], ['agents'], analyticsData],
   approval: () => [['approvals']],
-  conversation: () => [['conversations']],
+  // 消息一并刷新：在别的窗口或设备上确认过的操作，这里的卡片也要跟着变。
+  conversation: (id) => [['conversations'], ['messages', id]],
   module: () => [['modules'], ['session'], ['actions'], ['workflows', 'catalog'], ['analytics']],
   knowledge_document: () => [['knowledge']],
   memory: () => [['memories'], ['knowledge', 'search'], ['knowledge', 'status']],

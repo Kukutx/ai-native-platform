@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sessionCan, type ChatMessageDto, type ToolCallDto } from '@ainative/api-client';
@@ -153,7 +153,7 @@ export default function ChatScreen() {
               ) : null}
               <Text style={{ color: item.role === 'user' ? p.primaryText : p.text, fontSize: 15, lineHeight: 22 }}>{item.text}</Text>
               {item.confirm.map((call) => (
-                <ConfirmCard key={call.callId} conversationId={conversationId!} call={call} disabled={!!draft} />
+                <ConfirmCard key={call.callId} conversationId={conversationId!} messageId={item.key} call={call} disabled={!!draft} />
               ))}
             </View>
           </View>
@@ -182,22 +182,25 @@ export default function ChatScreen() {
 }
 
 /** 助手提交的高风险操作：写明动作和参数，本人点「执行」才会运行。 */
-function ConfirmCard({ conversationId, call, disabled }: { conversationId: string; call: ToolCallDto; disabled: boolean }) {
+function ConfirmCard({ conversationId, messageId, call, disabled }: { conversationId: string; messageId: string; call: ToolCallDto; disabled: boolean }) {
   const p = usePalette();
   const queryClient = useQueryClient();
   const actions = useQuery({ queryKey: ['actions'], queryFn: ({ signal }) => getApi().actions.list(signal) });
   const title = actions.data?.find((a) => a.key === call.actionKey)?.title ?? call.actionKey;
+  const mutationKey = ['confirm-tool-call', conversationId];
   const confirm = useMutation({
-    mutationFn: (approve: boolean) => getApi().conversations.confirmToolCall(conversationId, call.callId, { approve }),
+    mutationKey,
+    mutationFn: (approve: boolean) => getApi().conversations.confirmToolCall(conversationId, { messageId, callId: call.callId, approve }),
     onSuccess: (done) => {
       if (done.status !== 'succeeded' && done.status !== 'declined') {
         Alert.alert('没有执行成功', (done.result as { error?: string } | undefined)?.error ?? title);
       }
     },
-    onError: (error) => Alert.alert('没有执行', error instanceof Error ? error.message : '网络异常'),
     // 失败也刷新：可能已在别的设备上处理过，或者对话已经继续。
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['messages', conversationId] }),
   });
+  // 一段对话一次只执行一个操作，执行期间其他卡片也先不能点。
+  const locked = useIsMutating({ mutationKey }) > 0 || disabled;
 
   return (
     <View style={[styles.confirm, { backgroundColor: p.card, borderColor: p.border }]}>
@@ -205,8 +208,8 @@ function ConfirmCard({ conversationId, call, disabled }: { conversationId: strin
       <Muted>还没有执行。核对下面的内容，没问题再点「执行」。</Muted>
       <Text style={[styles.confirmArguments, { color: p.muted, backgroundColor: p.bubble }]}>{JSON.stringify(call.arguments, null, 2)}</Text>
       <View style={styles.confirmButtons}>
-        <Button title='执行' onPress={() => confirm.mutate(true)} loading={confirm.isPending} disabled={disabled} style={styles.flex} />
-        <Button title='不执行' variant='outline' onPress={() => confirm.mutate(false)} disabled={disabled || confirm.isPending} style={styles.flex} />
+        <Button title='执行' onPress={() => confirm.mutate(true)} loading={confirm.isPending} disabled={locked} style={styles.flex} />
+        <Button title='不执行' variant='outline' onPress={() => confirm.mutate(false)} disabled={locked} style={styles.flex} />
       </View>
     </View>
   );

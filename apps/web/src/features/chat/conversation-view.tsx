@@ -203,7 +203,7 @@ function MessageBubble({ message, conversationId, busy }: { message: ChatMessage
       {message.toolCalls
         .filter((call) => call.status === 'needs_confirmation')
         .map((call) => (
-          <ToolCallConfirm key={call.callId} conversationId={conversationId} call={call} disabled={busy} />
+          <ToolCallConfirm key={call.callId} conversationId={conversationId} messageId={message.id} call={call} disabled={busy} />
         ))}
     </Bubble>
   );

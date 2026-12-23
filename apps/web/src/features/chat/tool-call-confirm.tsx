@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { ToolCallDto } from '@ainative/api-client';
 import { useActionTitles } from '@/components/app/raw-key';
@@ -9,11 +9,13 @@ import { api } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 
 /** 助手提交的高风险操作：写明动作和参数，本人点「执行」才会运行。 */
-export function ToolCallConfirm({ conversationId, call, disabled }: { conversationId: string; call: ToolCallDto; disabled?: boolean }) {
+export function ToolCallConfirm({ conversationId, messageId, call, disabled }: { conversationId: string; messageId: string; call: ToolCallDto; disabled?: boolean }) {
   const queryClient = useQueryClient();
   const title = useActionTitles()(call.actionKey) ?? call.actionKey;
+  const mutationKey = ['confirm-tool-call', conversationId];
   const confirm = useMutation({
-    mutationFn: (approve: boolean) => api.conversations.confirmToolCall(conversationId, call.callId, { approve }),
+    mutationKey,
+    mutationFn: (approve: boolean) => api.conversations.confirmToolCall(conversationId, { messageId, callId: call.callId, approve }),
     onSuccess: (done) => {
       if (done.status === 'succeeded') {
         toast.success(`已执行：${title}`);
@@ -24,7 +26,8 @@ export function ToolCallConfirm({ conversationId, call, disabled }: { conversati
     // 失败也刷新：可能已在别的窗口处理过，或者对话已经继续。
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.messages(conversationId) }),
   });
-  const locked = disabled || confirm.isPending;
+  // 一段对话一次只执行一个操作，执行期间其他卡片也先不能点。
+  const locked = useIsMutating({ mutationKey }) > 0 || disabled;
 
   return (
     <section aria-label={`等你确认：${title}`} className='bg-background text-foreground mt-2 space-y-3 rounded-lg border p-3'>

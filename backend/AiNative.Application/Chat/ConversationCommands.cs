@@ -64,25 +64,30 @@ internal static class ChatMapping
         => result.ValueKind == JsonValueKind.Object && result.TryGetProperty("status", out var status) ? status.GetString() : null;
 
     /// <summary>
+    /// 一次工具调用的结果。模型给的编号在后面的步骤或轮次里可能重复，所以只认发起调用的消息之后、下一条用户消息之前的第一个。
+    /// </summary>
+    /// <param name="rows">按序号排列。</param>
+    public static (ConversationMessage Row, ChatMessage Message, FunctionResultContent Result)? FindResult(
+        IReadOnlyList<ConversationMessage> rows, ConversationMessage caller, string callId)
+    {
+        foreach (var row in rows.SkipWhile(r => r.Seq <= caller.Seq).TakeWhile(r => r.Role != ChatRole.User.Value).Where(r => r.Role == ChatRole.Tool.Value))
+        {
+            var message = Deserialize(row);
+            if (message?.Contents.OfType<FunctionResultContent>().FirstOrDefault(r => r.CallId == callId) is { } result)
+            {
+                return (row, message, result);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// 把存储的模型消息转换成界面消息：工具结果并入对应的工具调用，工具消息本身不单独展示。
     /// </summary>
     public static IReadOnlyList<ChatMessageDto> ToDtos(IReadOnlyList<ConversationMessage> rows, Func<string, string> actionKeyOf)
     {
         var lastUserSeq = rows.Where(r => r.Role == ChatRole.User.Value).Select(r => r.Seq).DefaultIfEmpty(-1).Max();
-        var results = new Dictionary<string, (JsonElement? Result, string? Status)>(StringComparer.Ordinal);
-        foreach (var row in rows.Where(r => r.Role == ChatRole.Tool.Value))
-        {
-            var message = Deserialize(row);
-            foreach (var result in message?.Contents.OfType<FunctionResultContent>() ?? [])
-            {
-                var element = ResultElement(result.Result);
-                var status = StatusOf(element);
-
-                // 成员没有确认就继续发了消息：这次操作作废，不能再从旧卡片上执行。
-                results[result.CallId] = (element, status == ToolCallStatus.NeedsConfirmation && row.Seq < lastUserSeq ? ToolCallStatus.Expired : status);
-            }
-        }
-
         var dtos = new List<ChatMessageDto>();
         foreach (var row in rows.Where(r => r.Role != ChatRole.Tool.Value && r.Role != ChatRole.System.Value))
         {
@@ -90,13 +95,22 @@ internal static class ChatMapping
             var calls = message?.Contents.OfType<FunctionCallContent>()
                 .Select(c =>
                 {
-                    results.TryGetValue(c.CallId, out var r);
-                    return new ToolCallDto(
-                        c.CallId,
-                        actionKeyOf(c.Name),
-                        JsonSerializer.SerializeToElement(c.Arguments ?? new Dictionary<string, object?>(), AIJsonUtilities.DefaultOptions),
-                        r.Result,
-                        r.Status);
+                    var arguments = JsonSerializer.SerializeToElement(c.Arguments ?? new Dictionary<string, object?>(), AIJsonUtilities.DefaultOptions);
+                    if (FindResult(rows, row, c.CallId) is not { } found)
+                    {
+                        return new ToolCallDto(c.CallId, actionKeyOf(c.Name), arguments, null, null);
+                    }
+
+                    var result = ResultElement(found.Result.Result);
+                    var status = StatusOf(result);
+                    if (status == ToolCallStatus.NeedsConfirmation)
+                    {
+                        // 给成员看的是确认后真正执行的那份参数。没有确认就继续发了消息，这次操作作废，不能再从旧卡片上执行。
+                        arguments = result.GetProperty("input");
+                        status = row.Seq < lastUserSeq ? ToolCallStatus.Expired : status;
+                    }
+
+                    return new ToolCallDto(c.CallId, actionKeyOf(c.Name), arguments, result, status);
                 })
                 .ToList() ?? [];
             if (string.IsNullOrWhiteSpace(row.Text) && calls.Count == 0)

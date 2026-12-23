@@ -1687,7 +1687,7 @@
         }
       }
     },
-    "/api/conversations/{id}/tool-calls/{callId}/confirmation": {
+    "/api/conversations/{id}/tool-calls/confirmation": {
       "post": {
         "tags": [
           "Conversations"
@@ -1704,15 +1704,6 @@
               "format": "guid"
             },
             "x-position": 1
-          },
-          {
-            "name": "callId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "x-position": 2
           }
         ],
         "requestBody": {
@@ -1725,7 +1716,7 @@
             }
           },
           "required": true,
-          "x-position": 3
+          "x-position": 2
         },
         "responses": {
           "200": {
@@ -8835,10 +8826,21 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "messageId",
+          "callId",
           "approve",
+          "messageId",
+          "callId",
           "approve"
         ],
         "properties": {
+          "messageId": {
+            "type": "string",
+            "format": "guid"
+          },
+          "callId": {
+            "type": "string"
+          },
           "approve": {
             "type": "boolean"
           }

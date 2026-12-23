@@ -22,14 +22,22 @@ public sealed record SendMessageRequest
 public sealed record ConfirmToolCallRequest
 {
     /// <summary>
+    /// 发起调用的消息。模型给的调用编号在对话里可能重复，要和消息一起才能确定是哪一次。
+    /// </summary>
+    public required Guid MessageId { get; init; }
+
+    public required string CallId { get; init; }
+
+    /// <summary>
     /// true 执行，false 不执行。
     /// </summary>
     public required bool Approve { get; init; }
 }
 
+/// <param name="Arguments">模型给的参数；等成员确认时是检查过、确认后会执行的那份。</param>
 /// <param name="Status">
 /// 动作结果的状态；needs_confirmation 表示等成员确认，expired 表示没有确认就继续了对话，declined 表示成员选择不执行，
-/// unknown 表示已确认但结果没有写回（执行中断），需要核实。
+/// unknown 表示已确认、还没有结果（正在执行，或者执行中断需要核实）。
 /// </param>
 public sealed record ToolCallDto(string CallId, string ActionKey, JsonElement Arguments, JsonElement? Result, string? Status);
 

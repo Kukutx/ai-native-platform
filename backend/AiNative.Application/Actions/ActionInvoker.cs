@@ -30,11 +30,13 @@ public enum ActionInvocationStatus
     NeedsConfirmation = 6,
 }
 
+/// <param name="Input">等成员确认时：检查过的参数（补上默认值、去掉不认识的字段），给成员看的和确认后执行的都是这一份。</param>
 public sealed record ActionInvocationResult(
     ActionInvocationStatus Status,
     JsonElement? Output = null,
     string? Error = null,
-    Guid? ApprovalId = null)
+    Guid? ApprovalId = null,
+    JsonElement? Input = null)
 {
     public bool IsSuccess => Status == ActionInvocationStatus.Succeeded;
 }
@@ -202,7 +204,9 @@ internal sealed class ActionInvoker(
 
         if (options.ByModelForMember && action.ApprovalPolicy == ApprovalPolicy.RequiredForAgents)
         {
-            return new ActionInvocationResult(ActionInvocationStatus.NeedsConfirmation);
+            return new ActionInvocationResult(
+                ActionInvocationStatus.NeedsConfirmation,
+                Input: JsonSerializer.SerializeToElement(typedInput, action.InputType, PlatformJson.Options));
         }
 
         if (options.ApprovedBy is null && RequiresApproval(action, options))

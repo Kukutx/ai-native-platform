@@ -6,6 +6,7 @@ using System.Text.Json;
 using AiNative.Application.Common;
 using AiNative.Contracts.Actions;
 using AiNative.Contracts.Agents;
+using AiNative.Contracts.Chat;
 using AiNative.Contracts.Governance;
 using AiNative.Contracts.Integrations;
 using AiNative.Contracts.Platform;
@@ -40,6 +41,34 @@ public sealed class IntegrationsTests(PostgresFixture postgres) : IntegrationTes
     {
         ["OutboundNetwork:AllowPrivateNetworkRequests"] = "true",
     };
+
+    [Fact]
+    public async Task A_tool_that_needs_approval_waits_for_the_member_when_called_in_chat()
+    {
+        await using var server = await TestMcpServer.StartAsync();
+        var auth = await RegisterAsync();
+        using var client = Client(auth.AccessToken);
+        await PostAsync<TenantSecretDto>(client, "/api/integrations/secrets", new CreateTenantSecretRequest { Name = "MCP_TOKEN", Value = Token });
+        await PostAsync<McpServerDto>(client, "/api/integrations/mcp-servers", Server(server.Url));
+        Factory.Script.Handler = (messages, _) => Task.FromResult(ScriptedModel.HasToolResult(messages)
+            ? ScriptedModel.Reply("请确认。")
+            : ScriptedModel.CallTool("mcp_test_issues_create", new Dictionary<string, object?> { ["title"] = "登录失败" }));
+        var conversation = await PostAsync<ConversationDto>(client, "/api/conversations", new CreateConversationRequest());
+
+        using var sent = await client.PostAsJsonAsync($"/api/conversations/{conversation.Id}/messages", new SendMessageRequest { Text = "记一个问题" }, PlatformJson.Options, Ct);
+        await sent.Content.ReadAsStringAsync(Ct);
+
+        var message = (await GetAsync<List<ChatMessageDto>>(client, $"/api/conversations/{conversation.Id}/messages")).Single(m => m.ToolCalls.Count > 0);
+        var call = message.ToolCalls.Single();
+        (call.ActionKey, call.Status).Should().Be(("mcp.test.issues_create", "needs_confirmation"));
+        call.Arguments.GetProperty("title").GetString().Should().Be("登录失败");
+        var done = await PostAsync<ToolCallDto>(
+            client,
+            $"/api/conversations/{conversation.Id}/tool-calls/confirmation",
+            new ConfirmToolCallRequest { MessageId = message.Id, CallId = call.CallId, Approve = true });
+        done.Status.Should().Be("succeeded");
+        done.Result!.Value.GetProperty("output").GetProperty("structured").GetProperty("number").GetInt32().Should().Be(42);
+    }
 
     [Fact]
     public async Task Mcp_server_tools_become_actions_and_secrets_reach_only_the_server()

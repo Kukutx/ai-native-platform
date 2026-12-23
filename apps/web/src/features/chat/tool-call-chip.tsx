@@ -16,7 +16,7 @@ const statusText: Record<string, string> = {
   needs_confirmation: '等你确认',
   expired: '没有确认，已作废',
   declined: '未执行',
-  unknown: '结果未知，请核实',
+  unknown: '已确认，还没有结果',
 };
 
 /** 模型调用平台动作的可视化：动作名称 + 结果状态，悬停显示动作键；等待审批时点击进入审批页。 */

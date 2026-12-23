@@ -28,10 +28,10 @@ public sealed class ConversationsController(IChatService chat) : ApiControllerBa
     /// <summary>
     /// 确认或拒绝助手提交的高风险操作。要由成员本人看过参数后决定，所以不接受 API 密钥。
     /// </summary>
-    [HttpPost("{id:guid}/tool-calls/{callId}/confirmation")]
+    [HttpPost("{id:guid}/tool-calls/confirmation")]
     [DenyApiKey]
-    public Task<ToolCallDto> ConfirmToolCall(Guid id, string callId, ConfirmToolCallRequest request)
-        => SendAsync(new ConfirmToolCallCommand(id, callId, request.Approve));
+    public Task<ToolCallDto> ConfirmToolCall(Guid id, ConfirmToolCallRequest request)
+        => SendAsync(new ConfirmToolCallCommand(id, request.MessageId, request.CallId, request.Approve));
 
     /// <summary>
     /// 发送消息并以 Server-Sent Events 流式返回（实时通道 StreamChat 是等价的 WebSocket 版本）。

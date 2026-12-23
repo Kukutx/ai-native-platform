@@ -140,7 +140,7 @@ internal sealed class ChatTurnRunner(
         var system = agent is null
             ? GeneralAssistantPrompt(userName) + now
             : await prompts.BuildSystemPromptAsync(agent, cancellationToken).ConfigureAwait(false)
-              + $"\n\n## 当前场景\n你正在工作台与成员 {userName} 直接对话。按对方的要求回答或动手；操作以对方的权限执行。\n{now}";
+              + $"\n\n## 当前场景\n你正在工作台与成员 {userName} 直接对话。按对方的要求回答或动手；操作以对方的权限执行；高风险操作在这里不走审批，对话里会出现确认卡片，对方点「执行」才生效。\n{now}";
         List<ChatMessage> messages = [new(ChatRole.System, system)];
         messages.AddRange(history.Select(ChatMapping.Deserialize).OfType<ChatMessage>());
 
@@ -168,6 +168,7 @@ internal sealed class ChatTurnRunner(
             }
 
             var response = updates.ToChatResponse();
+            GiveEveryCallItsOwnId(response.Messages);
             await RecordCostAsync(conversation.Id, provider, model, response.Usage, cancellationToken).ConfigureAwait(false);
             foreach (var message in response.Messages)
             {
@@ -212,9 +213,27 @@ internal sealed class ChatTurnRunner(
             conversation.Title = title.Length > 30 ? title[..30] + "…" : title;
         }
 
-        changes.Publish(RealtimeEntities.Conversation, conversation.Id, RealtimeChangeKind.Updated);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        changes.Publish(RealtimeEntities.Conversation, conversation.Id, RealtimeChangeKind.Updated);
         await output.WriteAsync(new ChatStreamEvent("done", MessageId: lastAssistantId), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 有的模型服务给同一次回复里的几个调用相同或空的编号：结果和确认都按编号对应，重复的换成新的。
+    /// </summary>
+    private static void GiveEveryCallItsOwnId(IList<ChatMessage> messages)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var contents in messages.Select(m => m.Contents))
+        {
+            for (var i = 0; i < contents.Count; i++)
+            {
+                if (contents[i] is FunctionCallContent call && (string.IsNullOrEmpty(call.CallId) || !seen.Add(call.CallId)))
+                {
+                    contents[i] = new FunctionCallContent($"call_{Guid.NewGuid():N}", call.Name, call.Arguments);
+                }
+            }
+        }
     }
 
     /// <summary>

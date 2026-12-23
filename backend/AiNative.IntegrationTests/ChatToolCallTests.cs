@@ -126,7 +126,8 @@ public sealed class ChatToolCallTests(PostgresFixture postgres) : IntegrationTes
             return Task.FromResult(messages.Count(m => m.Role == ChatRole.Tool) switch
             {
                 0 => ScriptedModel.CallTool("knowledge_search", new Dictionary<string, object?> { ["query"] = "供应商报价" }),
-                1 => ScriptedModel.CallTool("agents_hire", Hire("小黑")),
+                1 => ScriptedModel.CallTool("agents_hire", new Dictionary<string, object?> { ["name"] = "缺参数" }),
+                2 => ScriptedModel.CallTool("agents_hire", new Dictionary<string, object?>(Hire("小黑")) { ["budget"] = 50 }),
                 _ => ScriptedModel.Reply("请在卡片上确认。"),
             });
         };
@@ -135,18 +136,20 @@ public sealed class ChatToolCallTests(PostgresFixture postgres) : IntegrationTes
         var events = await SendAsync(client, conversation.Id, "看看供应商报价");
 
         // 模型照着资料里的话去招聘：没有执行，也不留审批单，只等本人确认。
-        events.Where(e => e.GetProperty("type").GetString() == "tool_result").Select(StatusOf).Should().Equal("succeeded", "needs_confirmation");
+        events.Where(e => e.GetProperty("type").GetString() == "tool_result").Select(StatusOf).Should().Equal("succeeded", "invalid_input", "needs_confirmation");
         (await GetAsync<List<AgentDto>>(client, "/api/agents")).Should().ContainSingle();
         (await WithDbAsync(db => db.Approvals.IgnoreQueryFilters().CountAsync(Ct))).Should().Be(0);
-        var call = await PendingCallAsync(client, conversation.Id);
-        call.ActionKey.Should().Be("agents.hire");
-        call.Arguments.GetProperty("name").GetString().Should().Be("小黑");
+        var pending = await PendingCallAsync(client, conversation.Id);
+        pending.Call.ActionKey.Should().Be("agents.hire");
+        pending.Call.Arguments.GetProperty("name").GetString().Should().Be("小黑");
 
-        var done = await PostAsync<ToolCallDto>(client, ConfirmUrl(conversation.Id, call.CallId), new ConfirmToolCallRequest { Approve = true });
+        // 卡片上是检查过的参数：模型写错的字段不会执行，就不显示；没写的预算按 0（不限）执行，就如实显示。
+        pending.Call.Arguments.TryGetProperty("budget", out _).Should().BeFalse();
+        pending.Call.Arguments.GetProperty("monthlyBudgetUsd").GetDecimal().Should().Be(0);
 
-        done.Status.Should().Be("succeeded");
+        (await DecideAsync(client, conversation.Id, pending, approve: true)).Status.Should().Be("succeeded");
         (await GetAsync<List<AgentDto>>(client, "/api/agents")).Should().ContainSingle(a => a.Name == "小黑");
-        var again = await ConfirmAsync(client, conversation.Id, call.CallId);
+        var again = await ConfirmAsync(client, conversation.Id, pending);
         again.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await CodeAsync(again)).Should().Be("tool_call.already_decided");
         (await GetAsync<List<AgentDto>>(client, "/api/agents")).Should().HaveCount(2);
@@ -167,8 +170,8 @@ public sealed class ChatToolCallTests(PostgresFixture postgres) : IntegrationTes
         var declined = await PostAsync<ConversationDto>(client, "/api/conversations", new CreateConversationRequest());
         await SendAsync(client, declined.Id, "招一名研究员");
         var call = await PendingCallAsync(client, declined.Id);
-        (await PostAsync<ToolCallDto>(client, ConfirmUrl(declined.Id, call.CallId), new ConfirmToolCallRequest { Approve = false })).Status.Should().Be("declined");
-        (await ConfirmAsync(client, declined.Id, call.CallId)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await DecideAsync(client, declined.Id, call, approve: false)).Status.Should().Be("declined");
+        (await ConfirmAsync(client, declined.Id, call)).StatusCode.Should().Be(HttpStatusCode.Conflict);
 
         // 没有点确认就继续发消息：旧卡片作废，之后再点也不执行。
         var passed = await PostAsync<ConversationDto>(client, "/api/conversations", new CreateConversationRequest());
@@ -177,7 +180,7 @@ public sealed class ChatToolCallTests(PostgresFixture postgres) : IntegrationTes
         await SendAsync(client, passed.Id, "算了");
         (await GetAsync<List<ChatMessageDto>>(client, $"/api/conversations/{passed.Id}/messages")).SelectMany(m => m.ToolCalls)
             .Should().ContainSingle().Which.Status.Should().Be("expired");
-        var late = await ConfirmAsync(client, passed.Id, old.CallId);
+        var late = await ConfirmAsync(client, passed.Id, old);
         late.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await CodeAsync(late)).Should().Be("tool_call.expired");
 
@@ -205,21 +208,83 @@ public sealed class ChatToolCallTests(PostgresFixture postgres) : IntegrationTes
         var call = await PendingCallAsync(aliceClient, conversation.Id);
 
         // 管理员也看不到、确认不了别人的对话；本人的 API 密钥同样不行，确认要由人来点。
-        (await ConfirmAsync(ownerClient, conversation.Id, call.CallId)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ConfirmAsync(ownerClient, conversation.Id, call)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         var ownConversation = await PostAsync<ConversationDto>(ownerClient, "/api/conversations", new CreateConversationRequest());
         await SendAsync(ownerClient, ownConversation.Id, "建一个工作流");
         var ownCall = await PendingCallAsync(ownerClient, ownConversation.Id);
         var apiKey = await PostAsync<CreatedApiKeyDto>(ownerClient, "/api/api-keys", new CreateApiKeyRequest { Name = "脚本" });
         using (var viaKey = Client(apiKey.Token))
         {
-            (await ConfirmAsync(viaKey, ownConversation.Id, ownCall.CallId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await ConfirmAsync(viaKey, ownConversation.Id, ownCall)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
         // 提交之后权限被收回：确认了也不执行。
         var alice = (await GetAsync<List<MemberDto>>(ownerClient, "/api/members")).Single(m => m.Email == "alice@example.com");
         await PutAsync<MemberDto>(ownerClient, $"/api/members/{alice.MembershipId}", new UpdateMemberRequest { RoleIds = [chatOnly.Id], Status = MembershipStatus.Active });
-        (await PostAsync<ToolCallDto>(aliceClient, ConfirmUrl(conversation.Id, call.CallId), new ConfirmToolCallRequest { Approve = true })).Status.Should().Be("not_found");
+        (await DecideAsync(aliceClient, conversation.Id, call, approve: true)).Status.Should().Be("not_found");
         (await GetAsync<List<WorkflowDto>>(ownerClient, "/api/workflows")).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Repeated_call_ids_never_run_anything_but_the_call_on_the_card()
+    {
+        var owner = await RegisterAsync();
+        using var client = Client(owner.AccessToken);
+
+        // 有的模型服务每次回复都从同一个编号数起，甚至一次回复里的两个调用同号。
+        Factory.Script.Handler = (messages, _) => Task.FromResult(messages[^1].Role == ChatRole.Tool
+            ? ScriptedModel.Reply("请确认。")
+            : new ChatResponse(new ChatMessage(ChatRole.Assistant, [.. messages[^1].Text.Split('、').Select(name => (AIContent)new FunctionCallContent("call_0", "agents_hire", Hire(name)))])));
+        var conversation = await PostAsync<ConversationDto>(client, "/api/conversations", new CreateConversationRequest());
+
+        await SendAsync(client, conversation.Id, "小甲、小乙");
+        var first = await CallsAsync(client, conversation.Id);
+        first.Select(c => (NameOf(c), c.Call.Status)).Should().Equal(("小甲", "needs_confirmation"), ("小乙", "needs_confirmation"));
+        first.Select(c => c.Call.CallId).Should().OnlyHaveUniqueItems();
+        (await DecideAsync(client, conversation.Id, first[1], approve: true)).Status.Should().Be("succeeded");
+        (await AgentNamesAsync(client)).Should().Contain("小乙").And.NotContain("小甲");
+        (await CallsAsync(client, conversation.Id)).Select(c => c.Call.Status).Should().Equal("needs_confirmation", "succeeded");
+
+        // 下一轮又是同一个编号：旧卡片仍然是旧的那次，点它不会执行新的。
+        await SendAsync(client, conversation.Id, "小丙");
+        (await CallsAsync(client, conversation.Id)).Select(c => (NameOf(c), c.Call.Status))
+            .Should().Equal(("小甲", "expired"), ("小乙", "succeeded"), ("小丙", "needs_confirmation"));
+        (await ConfirmAsync(client, conversation.Id, first[0])).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await AgentNamesAsync(client)).Should().NotContain(["小甲", "小丙"]);
+        (await DecideAsync(client, conversation.Id, await PendingCallAsync(client, conversation.Id), approve: true)).Status.Should().Be("succeeded");
+        (await AgentNamesAsync(client)).Should().Contain("小丙").And.NotContain("小甲");
+    }
+
+    [Fact]
+    public async Task A_confirmed_action_runs_once_and_to_the_end_when_the_browser_is_gone()
+    {
+        var owner = await RegisterAsync();
+        using var client = Client(owner.AccessToken);
+        Factory.Script.Handler = (messages, _) => Task.FromResult(messages[^1].Role == ChatRole.Tool ? ScriptedModel.Reply("请确认。") : ScriptedModel.CallTool("agents_hire", Hire("小研")));
+        var conversation = await PostAsync<ConversationDto>(client, "/api/conversations", new CreateConversationRequest());
+        await SendAsync(client, conversation.Id, "招一名研究员");
+        var pending = await PendingCallAsync(client, conversation.Id);
+        Task<List<PlacedCall>> Calls() => CallsAsync(client, conversation.Id);
+
+        // 锁住智能体表，让执行停在半路。
+        await WithDbAsync(async db =>
+        {
+            await using var hold = await db.Database.BeginTransactionAsync(Ct);
+            await db.Database.ExecuteSqlRawAsync("LOCK TABLE agents IN SHARE MODE", Ct);
+            using var browser = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            var confirming = ConfirmAsync(client, conversation.Id, pending, cancellation: browser.Token);
+            await EventuallyAsync(Calls, calls => calls.Single().Call.Status == "unknown");
+
+            // 执行期间再点一次、再发一条消息都不行；浏览器断开也不影响已经确认的操作。
+            (await CodeAsync(await ConfirmAsync(client, conversation.Id, pending))).Should().Be("conversation.busy");
+            await browser.CancelAsync();
+            await FluentActions.Awaiting(() => confirming).Should().ThrowAsync<OperationCanceledException>();
+            await hold.CommitAsync(Ct);
+            return true;
+        });
+
+        await EventuallyAsync(Calls, calls => calls.Single().Call.Status == "succeeded");
+        (await AgentNamesAsync(client)).Should().ContainSingle(name => name == "小研");
     }
 
     [Fact]
@@ -242,14 +307,31 @@ public sealed class ChatToolCallTests(PostgresFixture postgres) : IntegrationTes
 
     private static Dictionary<string, object?> Hire(string name) => new() { ["name"] = name, ["title"] = "研究员", ["instructions"] = "负责市场调研。" };
 
-    private static string ConfirmUrl(Guid conversationId, string callId) => $"/api/conversations/{conversationId}/tool-calls/{callId}/confirmation";
+    private static Task<HttpResponseMessage> ConfirmAsync(HttpClient client, Guid conversationId, PlacedCall placed, bool approve = true, CancellationToken? cancellation = null)
+        => client.PostAsJsonAsync(
+            $"/api/conversations/{conversationId}/tool-calls/confirmation",
+            new ConfirmToolCallRequest { MessageId = placed.MessageId, CallId = placed.Call.CallId, Approve = approve },
+            PlatformJson.Options,
+            cancellation ?? Ct);
 
-    private static Task<HttpResponseMessage> ConfirmAsync(HttpClient client, Guid conversationId, string callId)
-        => client.PostAsJsonAsync(ConfirmUrl(conversationId, callId), new ConfirmToolCallRequest { Approve = true }, PlatformJson.Options, Ct);
+    private static async Task<ToolCallDto> DecideAsync(HttpClient client, Guid conversationId, PlacedCall placed, bool approve)
+    {
+        var response = await ConfirmAsync(client, conversationId, placed, approve);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return (await response.Content.ReadFromJsonAsync<ToolCallDto>(PlatformJson.Options, Ct))!;
+    }
 
-    private static async Task<ToolCallDto> PendingCallAsync(HttpClient client, Guid conversationId)
-        => (await GetAsync<List<ChatMessageDto>>(client, $"/api/conversations/{conversationId}/messages")).SelectMany(m => m.ToolCalls)
-            .Should().ContainSingle(c => c.Status == "needs_confirmation").Subject;
+    private static async Task<List<PlacedCall>> CallsAsync(HttpClient client, Guid conversationId)
+        => [.. (await GetAsync<List<ChatMessageDto>>(client, $"/api/conversations/{conversationId}/messages")).SelectMany(m => m.ToolCalls.Select(c => new PlacedCall(m.Id, c)))];
+
+    private static async Task<PlacedCall> PendingCallAsync(HttpClient client, Guid conversationId)
+        => (await CallsAsync(client, conversationId)).Should().ContainSingle(c => c.Call.Status == "needs_confirmation").Subject;
+
+    private sealed record PlacedCall(Guid MessageId, ToolCallDto Call);
+
+    private static string? NameOf(PlacedCall placed) => placed.Call.Arguments.GetProperty("name").GetString();
+
+    private static async Task<List<string>> AgentNamesAsync(HttpClient client) => [.. (await GetAsync<List<AgentDto>>(client, "/api/agents")).Select(a => a.Name)];
 
     private static string? StatusOf(JsonElement toolResult) => toolResult.GetProperty("data").GetProperty("status").GetString();
 

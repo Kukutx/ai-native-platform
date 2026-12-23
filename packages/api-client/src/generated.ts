@@ -2151,14 +2151,11 @@ export class ConversationsClient {
     /**
      * 确认或拒绝助手提交的高风险操作。要由成员本人看过参数后决定，所以不接受 API 密钥。
      */
-    confirmToolCall(id: string, callId: string, request: ConfirmToolCallRequest, signal?: AbortSignal): Promise<ToolCallDto> {
-        let url_ = this.baseUrl + "/api/conversations/{id}/tool-calls/{callId}/confirmation";
+    confirmToolCall(id: string, request: ConfirmToolCallRequest, signal?: AbortSignal): Promise<ToolCallDto> {
+        let url_ = this.baseUrl + "/api/conversations/{id}/tool-calls/confirmation";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
         url_ = url_.replace("{id}", encodeURIComponent("" + id));
-        if (callId === undefined || callId === null)
-            throw new globalThis.Error("The parameter 'callId' must be defined.");
-        url_ = url_.replace("{callId}", encodeURIComponent("" + callId));
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(request);
@@ -8101,6 +8098,8 @@ export interface ToolCallDto {
 }
 
 export interface ConfirmToolCallRequest {
+    messageId: string;
+    callId: string;
     approve: boolean;
 }
 
