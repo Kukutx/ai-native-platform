@@ -93,7 +93,7 @@ internal sealed class ConfirmToolCallHandler(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Confirmed tool call {CallId} ({ActionKey}) crashed", request.CallId, actionKey);
+            logger.LogError(ex, "Confirmed action {ActionKey} crashed in conversation {ConversationId}", actionKey, conversation.Id);
             result = new ActionInvocationResult(ActionInvocationStatus.Failed, Error: "执行出错，请先核实有没有生效。");
         }
 
