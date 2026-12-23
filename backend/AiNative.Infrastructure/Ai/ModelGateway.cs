@@ -10,7 +10,7 @@ namespace AiNative.Infrastructure.Ai;
 
 /// <summary>
 /// 多模型网关实现：按配置的提供方创建并缓存 IChatClient，统一计价。
-/// 默认提供方没有配置密钥时自动回退到演示模型，保证开箱可用。
+/// 默认提供方没有配置密钥时自动回退到演示模型，保证开箱可用；配置了备用模型的提供方，出错时由 <see cref="FallbackChatClient"/> 换下一个。
 /// </summary>
 internal sealed class ModelGateway : IModelGateway
 {
@@ -29,10 +29,14 @@ internal sealed class ModelGateway : IModelGateway
     private readonly Dictionary<string, IChatClientFactory> _factories;
     private readonly Dictionary<string, ModelProviderOptions> _providers;
     private readonly ConcurrentDictionary<(string Provider, string Model), IChatClient> _clients = new();
+    private readonly ModelRests _rests;
+    private readonly ILogger _logger;
 
-    public ModelGateway(IOptions<AiOptions> options, IEnumerable<IChatClientFactory> factories, ILogger<ModelGateway> logger)
+    public ModelGateway(IOptions<AiOptions> options, IEnumerable<IChatClientFactory> factories, TimeProvider clock, ILogger<ModelGateway> logger)
     {
         _options = options.Value;
+        _rests = new ModelRests(_options.FallbackRest, clock);
+        _logger = logger;
         _factories = factories.ToDictionary(f => f.Kind, StringComparer.OrdinalIgnoreCase);
         _providers = new Dictionary<string, ModelProviderOptions>(_options.Providers, StringComparer.OrdinalIgnoreCase);
         _providers.TryAdd(DemoProvider, new ModelProviderOptions { Kind = "demo", Models = ["demo"] });
@@ -45,10 +49,19 @@ internal sealed class ModelGateway : IModelGateway
             logger.LogWarning("Default model provider {Provider} is not configured; falling back to the demo model.", _options.DefaultProvider);
         }
 
+        var fallbacks = _providers.Where(p => IsConfigured(p.Key))
+            .SelectMany(p => p.Value.Fallbacks.Select(f => (For: p.Key, f.Provider, f.Model)))
+            .ToLookup(f => IsConfigured(f.Provider) && !string.IsNullOrWhiteSpace(f.Model));
+        foreach (var (provider, fallbackProvider, fallbackModel) in fallbacks[false])
+        {
+            logger.LogWarning("Fallback {Fallback}/{Model} of provider {Provider} is not configured and will be skipped.", fallbackProvider, fallbackModel, provider);
+        }
+
         // 没有单价的模型花费恒为 0，月度预算对它不起作用。免费的本地模型可以把单价显式配成 0 来消除提醒。
         var models = _providers.Where(p => p.Key != DemoProvider && IsConfigured(p.Key))
             .SelectMany(p => p.Value.Models.Select(m => (Provider: p.Key, Model: m)))
             .Append((Provider: Default.Provider, Model: Default.Model))
+            .Concat(fallbacks[true].Select(f => (f.Provider, f.Model)))
             .Where(m => m.Provider != DemoProvider)
             .Distinct();
         foreach (var (provider, model) in models)
@@ -75,14 +88,22 @@ internal sealed class ModelGateway : IModelGateway
 
         return _clients.GetOrAdd((provider.ToLowerInvariant(), model), key =>
         {
-            var options = _providers[key.Provider];
-            if (!_factories.TryGetValue(options.Kind, out var factory))
-            {
-                throw new ConflictException("model.kind_unsupported", $"不支持的模型协议 {options.Kind}。");
-            }
-
-            return factory.Create(options, key.Model);
+            List<ModelSelection> targets =
+            [
+                new(provider, model),
+                .. _providers[provider].Fallbacks.Where(f => HasProvider(f.Provider) && !string.IsNullOrWhiteSpace(f.Model)).Select(f => new ModelSelection(f.Provider, f.Model)),
+            ];
+            List<ModelCandidate> candidates = [.. targets.Distinct().Select(t => new ModelCandidate(t, Create(t)))];
+            return candidates.Count == 1 ? candidates[0].Client : new FallbackChatClient(candidates, _rests, _logger);
         });
+    }
+
+    private IChatClient Create(ModelSelection target)
+    {
+        var options = _providers[target.Provider];
+        return _factories.TryGetValue(options.Kind, out var factory)
+            ? factory.Create(options, target.Model)
+            : throw new ConflictException("model.kind_unsupported", $"不支持的模型协议 {options.Kind}。");
     }
 
     public decimal EstimateCostUsd(string provider, string model, long inputTokens, long outputTokens)

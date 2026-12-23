@@ -174,7 +174,7 @@ internal sealed class AgentRuntime(
             cancellationToken.ThrowIfCancellationRequested();
             var response = await StreamStepAsync(client, messages, chatOptions, recorder, cancellationToken).ConfigureAwait(false);
             run.Steps = step;
-            await RecordCostAsync(agent, run, response.Usage, cancellationToken).ConfigureAwait(false);
+            await RecordCostAsync(agent, run, response.ServedBy(agent.ModelProvider, agent.Model), response.Usage, cancellationToken).ConfigureAwait(false);
             messages.AddRange(response.Messages);
 
             var text = response.Text?.Trim();
@@ -300,11 +300,12 @@ internal sealed class AgentRuntime(
         return new FunctionResultContent(call.CallId, ActionToolset.FormatForModel(result));
     }
 
-    private async Task RecordCostAsync(Agent agent, HeartbeatRun run, UsageDetails? usage, CancellationToken cancellationToken)
+    private async Task RecordCostAsync(Agent agent, HeartbeatRun run, ModelSelection served, UsageDetails? usage, CancellationToken cancellationToken)
     {
         var input = usage?.InputTokenCount ?? 0;
         var output = usage?.OutputTokenCount ?? 0;
-        var cost = models.EstimateCostUsd(agent.ModelProvider, agent.Model, input, output);
+        var cost = models.EstimateCostUsd(served.Provider, served.Model, input, output);
+        (run.Provider, run.Model) = (served.Provider, served.Model);
         run.InputTokens += input;
         run.OutputTokens += output;
         run.CostUsd += cost;
@@ -312,8 +313,8 @@ internal sealed class AgentRuntime(
         {
             Actor = Actor.ForAgent(agent.Id),
             RunId = run.Id,
-            Provider = agent.ModelProvider,
-            Model = agent.Model,
+            Provider = served.Provider,
+            Model = served.Model,
             InputTokens = input,
             OutputTokens = output,
             CostUsd = cost,

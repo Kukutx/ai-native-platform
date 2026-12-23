@@ -1,7 +1,5 @@
-using AiNative.Application.Agents;
 using AiNative.Application.Agents.Runtime;
 using AiNative.Application.Governance;
-using AiNative.Application.Realtime;
 using AiNative.Application.Tenancy;
 using AiNative.Domain.Agents;
 using AiNative.Domain.Common;
@@ -17,7 +15,7 @@ using Microsoft.Extensions.Options;
 namespace AiNative.Infrastructure.Agents;
 
 /// <summary>
-/// 接手没人管的智能体运行和审批：执行它们的实例已经停止或失联，或者本实例执行崩溃、没能收尾。
+/// 接手没人管的智能体运行和审批：执行它们的实例已经停止或失联，或者本实例执行崩溃、没能收尾；长期没人处理的申请到期关闭。
 /// 每个实例的调度器定期调用；判断都写在条件更新里，多个实例同时执行也只处理一次。
 /// </summary>
 internal sealed class AgentRunRecovery(
@@ -25,6 +23,7 @@ internal sealed class AgentRunRecovery(
     ITenantScopeFactory tenantScopes,
     ClusterNode node,
     IOptions<ClusterOptions> cluster,
+    IOptions<ApprovalOptions> approvals,
     TimeProvider clock,
     ILogger<AgentRunRecovery> logger)
 {
@@ -35,6 +34,7 @@ internal sealed class AgentRunRecovery(
     private static readonly TimeSpan ApprovalExecutionGrace = TimeSpan.FromMinutes(10);
 
     private readonly TimeSpan _instanceTimeout = cluster.Value.InstanceTimeout;
+    private readonly TimeSpan _approvalLife = approvals.Value.ExpiresAfter;
     private bool _swept;
 
     /// <param name="localRuns">本实例正在执行的运行。调用方保证这期间不会领取新的运行。</param>
@@ -42,6 +42,7 @@ internal sealed class AgentRunRecovery(
     {
         await RecoverRunsAsync(localRuns, cancellationToken).ConfigureAwait(false);
         await RecoverApprovalsAsync(cancellationToken).ConfigureAwait(false);
+        await CloseExpiredApprovalsAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task RecoverRunsAsync(IReadOnlyCollection<Guid> localRuns, CancellationToken cancellationToken)
@@ -147,46 +148,82 @@ internal sealed class AgentRunRecovery(
 
         foreach (var (approvalId, tenantId) in stuck)
         {
-            await tenantScopes.RunAsync(tenantId, Actor.System, [], sp => UnitOfWork.RunAsync(sp, async () =>
+            var marked = await SettleApprovalAsync(
+                tenantId,
+                approvalId,
+                (approval, now) => approval.Where(a => a.ResultJson == null && a.ExecutionError == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(a => a.ExecutionError, ApprovalInterruptedError).SetProperty(a => a.UpdatedAt, now), cancellationToken),
+                "已批准，但执行过程中服务中断，结果未知。请核实是否已经生效，需要时重新申请。",
+                $"approval:{approvalId}:interrupted",
+                cancellationToken).ConfigureAwait(false);
+            if (marked)
             {
-                var db = sp.GetRequiredService<AppDbContext>();
-                var now = clock.GetUtcNow();
-                var marked = await db.Approvals
-                    .Where(a => a.Id == approvalId && a.ResultJson == null && a.ExecutionError == null)
-                    .ExecuteUpdateAsync(s => s.SetProperty(a => a.ExecutionError, ApprovalInterruptedError).SetProperty(a => a.UpdatedAt, now), cancellationToken)
-                    .ConfigureAwait(false);
-                if (marked == 0)
-                {
-                    return false;
-                }
-
-                var approval = await db.Approvals.AsNoTracking().FirstAsync(a => a.Id == approvalId, cancellationToken).ConfigureAwait(false);
-
-                // 工作流发起的审批：恢复那次运行（它会把这一步记为失败），不唤醒智能体。
-                await ApprovalEvents.PublishDecidedAsync(sp, approval.Id, cancellationToken).ConfigureAwait(false);
-                if (approval.WorkflowRunId is null
-                    && approval.RequestedBy is { Kind: ActorKind.Agent, Id: { } agentId }
-                    && await db.Agents.AnyAsync(a => a.Id == agentId && a.Status != AgentStatus.Terminated, cancellationToken).ConfigureAwait(false))
-                {
-                    await sp.GetRequiredService<IWakeupQueue>().EnqueueAsync(
-                        agentId,
-                        new WakeupItem
-                        {
-                            Source = WakeupSource.Approval,
-                            Reason = $"你申请的 {approval.ActionKey} 已批准，但执行过程中服务中断，结果未知。请核实是否已经生效，需要时重新申请。",
-                            ApprovalId = approval.Id,
-                            WorkItemId = approval.WorkItemId,
-                            RequestedAt = now,
-                        },
-                        Actor.System,
-                        $"approval:{approval.Id}:interrupted",
-                        cancellationToken).ConfigureAwait(false);
-                }
-
-                sp.GetRequiredService<IChangeFeed>().Publish(RealtimeEntities.Approval, approval.Id, RealtimeChangeKind.Updated);
-                logger.LogWarning("Approval {ApprovalId} was approved but its execution result was never recorded", approval.Id);
-                return true;
-            }, cancellationToken)).ConfigureAwait(false);
+                logger.LogWarning("Approval {ApprovalId} was approved but its execution result was never recorded", approvalId);
+            }
         }
     }
+
+    /// <summary>
+    /// 长期没人处理的申请自动关闭：参数早已过时，等待它的工作流也不该一直挂着。
+    /// </summary>
+    private async Task CloseExpiredApprovalsAsync(CancellationToken cancellationToken)
+    {
+        if (_approvalLife <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        List<(Guid Id, Guid TenantId)> expired;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var createdBefore = await ClusterLiveness.NowAsync(db, cancellationToken).ConfigureAwait(false) - _approvalLife;
+            var rows = await db.Approvals.IgnoreQueryFilters().AsNoTracking()
+                .Where(a => a.Status == ApprovalStatus.Pending && a.CreatedAt < createdBefore)
+                .Select(a => new { a.Id, a.TenantId })
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            expired = [.. rows.Select(r => (r.Id, r.TenantId))];
+        }
+
+        var note = _approvalLife.TotalDays >= 1 ? $"超过 {_approvalLife.TotalDays:0.#} 天没有人处理，已自动关闭" : $"超过 {_approvalLife.TotalMinutes:0.#} 分钟没有人处理，已自动关闭";
+        foreach (var (approvalId, tenantId) in expired)
+        {
+            await SettleApprovalAsync(
+                tenantId,
+                approvalId,
+                (approval, now) => approval.Where(a => a.Status == ApprovalStatus.Pending)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(a => a.Status, ApprovalStatus.Rejected)
+                        .SetProperty(a => a.DecidedAt, now)
+                        .SetProperty(a => a.DecisionNote, note)
+                        .SetProperty(a => a.UpdatedAt, now), cancellationToken),
+                $"{note}，没有执行。仍然需要时重新申请。",
+                $"approval:{approvalId}",
+                cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// 在审批所属的空间里更新它并通知申请人，同一个事务。更新落空（已被别人处理）时什么也不做。
+    /// </summary>
+    private Task<bool> SettleApprovalAsync(
+        Guid tenantId,
+        Guid approvalId,
+        Func<IQueryable<Approval>, DateTimeOffset, Task<int>> settle,
+        string outcome,
+        string idempotencyKey,
+        CancellationToken cancellationToken)
+        => tenantScopes.RunAsync(tenantId, Actor.System, [], sp => UnitOfWork.RunAsync(sp, async () =>
+        {
+            var approvals = sp.GetRequiredService<AppDbContext>().Approvals.Where(a => a.Id == approvalId);
+            if (await settle(approvals, clock.GetUtcNow()).ConfigureAwait(false) == 0)
+            {
+                return false;
+            }
+
+            var approval = await approvals.AsNoTracking().FirstAsync(cancellationToken).ConfigureAwait(false);
+            await ApprovalEvents.AnnounceAsync(sp, approval, outcome, idempotencyKey, cancellationToken).ConfigureAwait(false);
+            return true;
+        }, cancellationToken));
 }

@@ -81,6 +81,37 @@ public static class ApprovalEvents
             return new Dictionary<string, object?> { ["approval"] = dto, ["actor"] = actors(tenant.Actor) };
         }, cancellationToken);
     }
+
+    /// <summary>
+    /// 审批有了结果：刷新界面、发布事件，并唤醒申请的智能体。
+    /// 工作流步骤发起的审批由工作流接着处理（事件会恢复那次运行），不唤醒智能体。
+    /// </summary>
+    /// <param name="outcome">接在"你申请的某动作"后面的话。</param>
+    public static async Task AnnounceAsync(IServiceProvider services, Approval approval, string outcome, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        var db = services.GetRequiredService<IAppDbContext>();
+        if (approval.WorkflowRunId is null
+            && approval.RequestedBy is { Kind: ActorKind.Agent, Id: { } agentId }
+            && await db.Agents.AnyAsync(a => a.Id == agentId && a.Status != AgentStatus.Terminated, cancellationToken).ConfigureAwait(false))
+        {
+            await services.GetRequiredService<IWakeupQueue>().EnqueueAsync(
+                agentId,
+                new WakeupItem
+                {
+                    Source = WakeupSource.Approval,
+                    Reason = $"你申请的 {approval.ActionKey} {outcome}",
+                    ApprovalId = approval.Id,
+                    WorkItemId = approval.WorkItemId,
+                    RequestedAt = services.GetRequiredService<TimeProvider>().GetUtcNow(),
+                },
+                services.GetRequiredService<ITenantContext>().Actor,
+                idempotencyKey,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        services.GetRequiredService<IChangeFeed>().Publish(RealtimeEntities.Approval, approval.Id, RealtimeChangeKind.Updated);
+        await PublishDecidedAsync(services, approval.Id, cancellationToken).ConfigureAwait(false);
+    }
 }
 
 internal sealed class ApprovalHandlers(
@@ -88,8 +119,6 @@ internal sealed class ApprovalHandlers(
     IActionInvoker actions,
     ITenantContext tenant,
     ITenantScopeFactory scopes,
-    IWakeupQueue wakeups,
-    IChangeFeed changes,
     IServiceProvider services,
     IClusterNode node,
     TimeProvider clock) :
@@ -157,30 +186,11 @@ internal sealed class ApprovalHandlers(
                 .ConfigureAwait(false);
         }
 
-        // 工作流步骤发起的审批由工作流接着处理（下面的事件会恢复那次运行），不唤醒智能体。
-        if (approval.WorkflowRunId is null && agent is not null && agent.Status != AgentStatus.Terminated)
-        {
-            var verdict = approval.Status == ApprovalStatus.Approved
-                ? (approval.ExecutionError is null ? "已批准并执行成功" : $"已批准但执行失败：{approval.ExecutionError}")
-                : "被拒绝";
-            var note = string.IsNullOrWhiteSpace(approval.DecisionNote) ? string.Empty : $"（审批意见：{approval.DecisionNote}）";
-            await wakeups.EnqueueAsync(
-                agent.Id,
-                new WakeupItem
-                {
-                    Source = WakeupSource.Approval,
-                    Reason = $"你申请的 {approval.ActionKey} {verdict}{note}",
-                    ApprovalId = approval.Id,
-                    WorkItemId = approval.WorkItemId,
-                    RequestedAt = clock.GetUtcNow(),
-                },
-                tenant.Actor,
-                idempotencyKey: $"approval:{approval.Id}",
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-        }
-
-        changes.Publish(RealtimeEntities.Approval, approval.Id, RealtimeChangeKind.Updated);
-        await ApprovalEvents.PublishDecidedAsync(services, approval.Id, cancellationToken).ConfigureAwait(false);
+        var verdict = approval.Status == ApprovalStatus.Approved
+            ? (approval.ExecutionError is null ? "已批准并执行成功" : $"已批准但执行失败：{approval.ExecutionError}")
+            : "被拒绝";
+        var note = string.IsNullOrWhiteSpace(approval.DecisionNote) ? string.Empty : $"（审批意见：{approval.DecisionNote}）";
+        await ApprovalEvents.AnnounceAsync(services, approval, verdict + note, $"approval:{approval.Id}", cancellationToken).ConfigureAwait(false);
         var dtos = await ApprovalMapping.ToDtosAsync(db, actions, [approval], cancellationToken).ConfigureAwait(false);
         return dtos[0];
     }

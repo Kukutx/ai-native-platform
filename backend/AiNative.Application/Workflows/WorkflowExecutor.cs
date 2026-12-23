@@ -608,6 +608,7 @@ internal sealed class WorkflowExecutor(
         }
 
         var text = response.Text?.Trim() ?? string.Empty;
+        var served = response.ServedBy(provider, model);
         var inputTokens = response.Usage?.InputTokenCount ?? 0;
         var outputTokens = response.Usage?.OutputTokenCount ?? 0;
         return await InUnitAsync(() =>
@@ -615,11 +616,11 @@ internal sealed class WorkflowExecutor(
             db.CostEvents.Add(new CostEvent
             {
                 Actor = principal.Actor,
-                Provider = provider,
-                Model = model,
+                Provider = served.Provider,
+                Model = served.Model,
                 InputTokens = inputTokens,
                 OutputTokens = outputTokens,
-                CostUsd = models.EstimateCostUsd(provider, model, inputTokens, outputTokens),
+                CostUsd = models.EstimateCostUsd(served.Provider, served.Model, inputTokens, outputTokens),
                 OccurredAt = clock.GetUtcNow(),
             });
             return CompleteInAsync(db, changes, run, step, position, WorkflowStepStatus.Succeeded, null, LlmOutput(text), null, cancellationToken);

@@ -46,6 +46,8 @@ openssl rand -base64 48   # 令牌签名密钥
 | `ANTHROPIC_API_KEY` | Claude 的密钥。不配置任何模型时使用内置演示模型。 |
 | `Ai__Providers__<名称>__Kind` / `__BaseUrl` / `__ApiKey` / `__Models__0` | 增加模型供应商。`Kind` 为 `anthropic` 或 `openai`（OpenAI 及兼容端点，如 DeepSeek、通义、Ollama、vLLM）。`anthropic` 也可以设 `BaseUrl`，经由企业网关或代理访问 Claude（例如 `Ai__Providers__anthropic__BaseUrl`）。容器里连宿主机上的 Ollama 见下文。 |
 | `Ai__DefaultProvider` / `Ai__DefaultModel` | 新智能体和对话的默认模型。 |
+| `Ai__Providers__<名称>__Fallbacks__0__Provider` / `__Model` | 这个供应商的模型出错（限流、欠费、故障）时，按顺序改用的供应商和模型，默认没有。对话和资料会发给备用的供应商，只想用本地模型的不要配。 |
+| `Ai__FallbackRest` | 模型出故障后，多久之内先用备用模型，默认 `00:01:00`。 |
 | `Ai__Embeddings__Provider` / `Ai__Embeddings__Model` | 知识库语义检索用的向量模型（协议须为 `openai`）。不配置时只用关键词与字面相似检索。 |
 | `Ai__Embeddings__RequestDimensions` | 请求时要求模型输出的维度，只有部分模型支持（例如 OpenAI `text-embedding-3` 系列），默认不传。无论模型输出多少维，入库前都统一到 1024 维。 |
 | `Ai__Embeddings__BatchSize` | 每次请求向量化的片段数，默认 64。服务对单次请求的条数有限制时调小。 |
@@ -58,6 +60,7 @@ openssl rand -base64 48   # 令牌签名密钥
 | `Agents__MaxOutputTokens` | 智能体每次调用模型的最大输出 token，默认 16000。 |
 | `Agents__RunTimeout` | 一轮执行的最长时间，超时按「超时」结束，默认 `00:20:00`。 |
 | `Agents__CheckoutLease` | 任务领取锁的有效期，执行崩溃没能释放时，过期后可被其他执行接手，默认 `00:30:00`。 |
+| `Approvals__ExpiresAfter` | 审批申请多久没人处理就自动关闭（动作不执行，申请的智能体会得到通知），默认 `30.00:00:00`（30 天），`0` 表示不过期。 |
 | `Workflows__MaxConcurrentRuns` | 每个实例同时执行的工作流运行数量上限，默认 8。 |
 | `Workflows__MaxLoopItems` | 「遍历」步骤一次最多处理的列表项数，超出时该步骤失败，默认 100。 |
 | `Workflows__LlmTimeout` / `Workflows__LlmMaxOutputTokens` | 工作流「模型」步骤单次调用的超时和最大输出 token，默认 `00:03:00`、8000。 |

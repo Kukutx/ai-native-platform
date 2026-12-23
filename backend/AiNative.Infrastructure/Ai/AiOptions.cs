@@ -19,6 +19,11 @@ public sealed class AiOptions
     public Dictionary<string, ModelPrice> Pricing { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// 模型出故障后，多久之内先用它的备用模型。
+    /// </summary>
+    public TimeSpan FallbackRest { get; set; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>
     /// 知识库与记忆检索用的向量模型。
     /// </summary>
     public EmbeddingOptions Embeddings { get; set; } = new();
@@ -60,6 +65,19 @@ public sealed class ModelProviderOptions
     public string? BaseUrl { get; set; }
 
     public List<string> Models { get; set; } = [];
+
+    /// <summary>
+    /// 这个提供方的模型出错（限流、欠费、故障、超时）时，按顺序改用的模型。默认为空，出错就结束。
+    /// 按提供方分别配置，因为对话和资料会发给备用的提供方：只想用本地模型的不要配。
+    /// </summary>
+    public List<ModelFallbackOptions> Fallbacks { get; set; } = [];
+}
+
+public sealed class ModelFallbackOptions
+{
+    public string Provider { get; set; } = string.Empty;
+
+    public string Model { get; set; } = string.Empty;
 }
 
 public sealed class ModelPrice

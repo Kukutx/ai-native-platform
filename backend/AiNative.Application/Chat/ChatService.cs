@@ -169,7 +169,7 @@ internal sealed class ChatTurnRunner(
 
             var response = updates.ToChatResponse();
             GiveEveryCallItsOwnId(response.Messages);
-            await RecordCostAsync(conversation.Id, provider, model, response.Usage, cancellationToken).ConfigureAwait(false);
+            await RecordCostAsync(conversation.Id, response.ServedBy(provider, model), response.Usage, cancellationToken).ConfigureAwait(false);
             foreach (var message in response.Messages)
             {
                 messages.Add(message);
@@ -274,7 +274,7 @@ internal sealed class ChatTurnRunner(
         return row.Id;
     }
 
-    private async Task RecordCostAsync(Guid conversationId, string provider, string model, UsageDetails? usage, CancellationToken cancellationToken)
+    private async Task RecordCostAsync(Guid conversationId, ModelSelection served, UsageDetails? usage, CancellationToken cancellationToken)
     {
         var input = usage?.InputTokenCount ?? 0;
         var outputTokens = usage?.OutputTokenCount ?? 0;
@@ -282,11 +282,11 @@ internal sealed class ChatTurnRunner(
         {
             Actor = tenant.Actor,
             ConversationId = conversationId,
-            Provider = provider,
-            Model = model,
+            Provider = served.Provider,
+            Model = served.Model,
             InputTokens = input,
             OutputTokens = outputTokens,
-            CostUsd = models.EstimateCostUsd(provider, model, input, outputTokens),
+            CostUsd = models.EstimateCostUsd(served.Provider, served.Model, input, outputTokens),
             OccurredAt = clock.GetUtcNow(),
         });
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
