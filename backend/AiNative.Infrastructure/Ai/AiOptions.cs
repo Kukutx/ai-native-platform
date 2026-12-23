@@ -19,7 +19,7 @@ public sealed class AiOptions
     public Dictionary<string, ModelPrice> Pricing { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// 模型多久没有任何回应就改用备用模型。没有备用模型时一直等到调用方的时限。
+    /// 模型多久没有任何回应就改用备用模型，0 为不限。没有备用模型时一直等到调用方的时限。
     /// </summary>
     public TimeSpan FallbackAfter { get; set; } = TimeSpan.FromMinutes(2);
 

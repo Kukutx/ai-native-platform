@@ -28,7 +28,7 @@ internal sealed class ModelRests(TimeSpan duration, TimeProvider clock)
 /// 已经交出去内容的回复不会换，否则内容会重复。全部失败时抛出第一个错误。
 /// </summary>
 /// <param name="candidates">按顺序排列，第一个是主模型。</param>
-/// <param name="patience">后面还有别的模型时，多久没有任何回应就换下一个。</param>
+/// <param name="patience">后面还有别的模型时，多久没有任何回应就换下一个；0 为一直等。</param>
 internal sealed class GatewayChatClient(IReadOnlyList<ModelCandidate> candidates, ModelRests rests, TimeSpan patience, ILogger logger) : IChatClient
 {
     // 推理内容带有原模型的签名，别的模型会拒绝，所以记下是谁写的。
@@ -63,7 +63,7 @@ internal sealed class GatewayChatClient(IReadOnlyList<ModelCandidate> candidates
         foreach (var candidate in order)
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            if (candidate != order[^1])
+            if (candidate != order[^1] && patience > TimeSpan.Zero)
             {
                 limit.CancelAfter(patience);
             }
@@ -71,6 +71,7 @@ internal sealed class GatewayChatClient(IReadOnlyList<ModelCandidate> candidates
             // 出现内容之前的更新先留着：流刚打开就断掉时还能换下一个，调用方不会看到两次开头。
             var held = new List<ChatResponseUpdate>();
             var started = false;
+            var finished = false;
             var failed = false;
             IAsyncEnumerator<ChatResponseUpdate>? updates = null;
             try
@@ -83,6 +84,12 @@ internal sealed class GatewayChatClient(IReadOnlyList<ModelCandidate> candidates
                         updates ??= candidate.Client.GetStreamingResponseAsync(HistoryFor(candidate, history), OptionsFor(candidate, options), limit.Token)
                             .GetAsyncEnumerator(limit.Token);
                         more = await updates.MoveNextAsync().ConfigureAwait(false);
+                        if (!more && !finished && !started)
+                        {
+                            // 有的服务在流里报错，或干脆不按流式回答：连接正常结束，却没有完整的回复。
+                            cancellationToken.ThrowIfCancellationRequested();
+                            throw new IOException($"模型 {candidate.Target.Provider}/{candidate.Target.Model} 的回复不完整。");
+                        }
                     }
                     catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                     {
@@ -104,6 +111,7 @@ internal sealed class GatewayChatClient(IReadOnlyList<ModelCandidate> candidates
                     if (more)
                     {
                         limit.CancelAfter(Timeout.InfiniteTimeSpan);
+                        finished |= updates.Current.FinishReason is not null;
                         SignReasoning(candidate, updates.Current.Contents);
                         held.Add(updates.Current);
                         if (whole || (!started && !HasContent(updates.Current)))
@@ -135,6 +143,11 @@ internal sealed class GatewayChatClient(IReadOnlyList<ModelCandidate> candidates
 
             if (!failed)
             {
+                if (!finished)
+                {
+                    logger.LogWarning("The answer of model {Provider}/{Model} ended without a finish reason and may be cut off.", candidate.Target.Provider, candidate.Target.Model);
+                }
+
                 // 单独放在最后一次更新里：带消息编号的更新，附加内容会归到消息上并随对话保存，而不是归到整个回复上。
                 yield return new ChatResponseUpdate { AdditionalProperties = new() { [ModelAnswers.ServedByKey] = candidate.Target } };
                 yield break;

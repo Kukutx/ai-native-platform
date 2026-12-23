@@ -148,6 +148,55 @@ public sealed class GatewayChatClientTests
     }
 
     [Fact]
+    public async Task Without_a_limit_a_slow_model_is_waited_for()
+    {
+        _first.Delay = TimeSpan.FromMilliseconds(150);
+
+        (await AskAsync(Client(patience: TimeSpan.Zero))).Text.Should().Be("answer of first");
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(false, 1)]
+    [InlineData(false, 3)]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    public async Task An_answer_that_ends_without_being_finished_counts_as_a_failure(bool streaming, int updates)
+    {
+        _first.EndAfter = updates;
+        var client = Client();
+
+        (await AskAsync(client, streaming)).Text.Should().Be("answer of second");
+        _second.EndAfter = 0;
+        var ask = () => AskAsync(client, streaming);
+
+        await ask.Should().ThrowAsync<IOException>().WithMessage("*b/second*不完整*", "正在休息的排在后面，先报排在前面的错");
+    }
+
+    [Fact]
+    public async Task A_stream_that_ends_halfway_keeps_what_was_shown()
+    {
+        _first.EndAfter = 3;
+
+        var response = await AskAsync(Client(), streaming: true);
+
+        response.Text.Should().Be("answer of first");
+        response.ServedBy("x", "x").Should().Be(new ModelSelection("a", "first"));
+        _second.Requests.Should().BeEmpty("已经显示的内容不能重来一遍");
+    }
+
+    [Fact]
+    public async Task An_empty_answer_that_was_finished_is_an_answer()
+    {
+        _first.Empty = true;
+
+        (await AskAsync(Client(), streaming: true)).Text.Should().BeEmpty();
+        (await AskAsync(Client())).Text.Should().BeEmpty();
+
+        _second.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task A_provider_that_timed_out_is_reported_as_a_timeout_and_not_as_a_cancellation()
     {
         _first.Fail = () => new TaskCanceledException("the provider's own limit");
@@ -332,6 +381,13 @@ public sealed class GatewayChatClientTests
         /// </summary>
         public int FailAfter { get; set; }
 
+        /// <summary>
+        /// 给出这么多次更新后正常结束，但没有结束标记。
+        /// </summary>
+        public int? EndAfter { get; set; }
+
+        public bool Empty { get; set; }
+
         public bool FailOnCall { get; set; }
 
         public bool Hang { get; set; }
@@ -361,8 +417,18 @@ public sealed class GatewayChatClientTests
             var id = Guid.NewGuid().ToString("N");
             AIContent[][] parts = [[new TextContent(string.Empty)], [new TextContent("answer ")], [new TextContent("of "), new TextContent(name)], [Thoughts()], [new UsageContent(new UsageDetails { InputTokenCount = 1 })]];
             await Task.Delay(Hang ? Timeout.InfiniteTimeSpan : Delay, cancellationToken);
+            if (Empty)
+            {
+                parts = [parts[0], parts[^1]];
+            }
+
             for (var i = 0; i < parts.Length; i++)
             {
+                if (i == EndAfter)
+                {
+                    yield break;
+                }
+
                 if (Fail is { } fail && i == FailAfter)
                 {
                     throw fail();
@@ -373,7 +439,7 @@ public sealed class GatewayChatClientTests
                     await Task.Delay(DelayAfterFirst, cancellationToken);
                 }
 
-                yield return new ChatResponseUpdate(ChatRole.Assistant, [.. parts[i]]) { ModelId = name, MessageId = id };
+                yield return new ChatResponseUpdate(ChatRole.Assistant, [.. parts[i]]) { ModelId = name, MessageId = id, FinishReason = i == parts.Length - 1 ? ChatFinishReason.Stop : null };
             }
         }
 

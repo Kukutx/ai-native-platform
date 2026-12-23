@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using AiNative.Application.Common;
 using AiNative.Contracts.Agents;
 using AiNative.Contracts.Governance;
+using AiNative.Domain.Agents;
 using AiNative.Domain.Common;
 using AiNative.Domain.Governance;
 using AiNative.IntegrationTests.Infrastructure;
@@ -31,13 +32,12 @@ public sealed class ApprovalExpiryTests(PostgresFixture postgres) : IntegrationT
         await using var sweeping = StartPeer(Sweeping);
         var closed = await EventuallyAsync(() => ApprovalAsync(old), a => a.Status != ApprovalStatus.Pending);
 
-        closed.Should().Match<Approval>(a => a.Status == ApprovalStatus.Rejected && a.DecidedByUserId == null && a.DecisionNote == "超过 30 天没有人处理，已自动关闭");
+        closed.Should().Match<Approval>(a => a.Status == ApprovalStatus.Rejected && a.DecidedByUserId == null && a.ResultJson == null && a.ExecutionError == null && a.DecisionNote == "超过 30 天没有人处理，已自动关闭");
         (await ApprovalAsync(recent)).Status.Should().Be(ApprovalStatus.Pending);
         var late = await client.PostAsJsonAsync($"/api/approvals/{old}/decision", new DecideApprovalRequest { Approve = true }, PlatformJson.Options, Ct);
         late.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await GetAsync<List<AgentDto>>(client, "/api/agents")).Should().ContainSingle("过期的申请不会执行");
-        var told = await WithDbAsync(db => db.WakeupRequests.IgnoreQueryFilters().AsNoTracking().Where(w => w.AgentId == agent.Id).ToListAsync(Ct));
-        told.SelectMany(w => w.Items).Should().ContainSingle(i => i.ApprovalId == old).Which.Reason.Should().Contain("没有执行");
+        (await ToldAsync(agent.Id)).Should().ContainSingle(i => i.ApprovalId == old).Which.Reason.Should().Contain("没有执行");
     }
 
     [Fact]
@@ -65,15 +65,38 @@ public sealed class ApprovalExpiryTests(PostgresFixture postgres) : IntegrationT
         var next = await RequestAsync(auth.Session.Tenant.Id, agent.Id, daysAgo: 31);
         await EventuallyAsync(() => ApprovalAsync(next), a => a.Status == ApprovalStatus.Rejected);
         (await ApprovalAsync(id)).Should().Match<Approval>(a => a.Status == ApprovalStatus.Approved && a.DecisionNote == null);
+        (await ToldAsync(agent.Id)).Should().NotContain(i => i.ApprovalId == id, "已批准的申请不能又通知说没有执行");
     }
+
+    [Fact]
+    public async Task A_request_that_cannot_be_closed_does_not_hold_up_the_others()
+    {
+        var auth = await RegisterAsync();
+        using var client = Client(auth.AccessToken);
+        var agent = await StarterAgentAsync(client);
+        // 前后各一条正常的，无论先处理哪一条，出错的那条都有机会挡住别人。
+        var before = await RequestAsync(auth.Session.Tenant.Id, agent.Id, daysAgo: 33);
+        var broken = await RequestAsync(auth.Session.Tenant.Id, agent.Id, daysAgo: 32, actionKey: "broken");
+        var after = await RequestAsync(auth.Session.Tenant.Id, agent.Id, daysAgo: 31);
+        await WithDbAsync(db => db.Database.ExecuteSqlRawAsync("ALTER TABLE approvals ADD CONSTRAINT cannot_be_closed CHECK (action_key <> 'broken' OR status = 'Pending')", Ct));
+
+        await using var sweeping = StartPeer(Sweeping);
+        await EventuallyAsync(() => ApprovalAsync(before), a => a.Status == ApprovalStatus.Rejected);
+        await EventuallyAsync(() => ApprovalAsync(after), a => a.Status == ApprovalStatus.Rejected);
+
+        (await ApprovalAsync(broken)).Status.Should().Be(ApprovalStatus.Pending);
+    }
+
+    private async Task<List<WakeupItem>> ToldAsync(Guid agentId)
+        => [.. (await WithDbAsync(db => db.WakeupRequests.IgnoreQueryFilters().AsNoTracking().Where(w => w.AgentId == agentId).ToListAsync(Ct))).SelectMany(w => w.Items)];
 
     private Task<Approval> ApprovalAsync(Guid id)
         => WithDbAsync(db => db.Approvals.IgnoreQueryFilters().AsNoTracking().SingleAsync(a => a.Id == id, Ct));
 
-    private Task<Guid> RequestAsync(Guid tenantId, Guid agentId, int daysAgo) => WithDbAsync(async db =>
+    private Task<Guid> RequestAsync(Guid tenantId, Guid agentId, int daysAgo, string actionKey = "agents.hire") => WithDbAsync(async db =>
     {
         await using var transaction = await db.Database.BeginTransactionAsync(Ct);
-        var approval = new Approval { TenantId = tenantId, ActionKey = "agents.hire", RequestedBy = Actor.ForAgent(agentId) };
+        var approval = new Approval { TenantId = tenantId, ActionKey = actionKey, InputJson = """{ "name": "小研", "title": "研究员", "instructions": "负责市场调研。" }""", RequestedBy = Actor.ForAgent(agentId) };
         db.Approvals.Add(approval);
         await db.SaveChangesAsync(Ct);
         await db.Approvals.IgnoreQueryFilters().Where(a => a.Id == approval.Id)

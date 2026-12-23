@@ -47,7 +47,7 @@ openssl rand -base64 48   # 令牌签名密钥
 | `Ai__Providers__<名称>__Kind` / `__BaseUrl` / `__ApiKey` / `__Models__0` | 增加模型供应商。`Kind` 为 `anthropic` 或 `openai`（OpenAI 及兼容端点，如 DeepSeek、通义、Ollama、vLLM）。`anthropic` 也可以设 `BaseUrl`，经由企业网关或代理访问 Claude（例如 `Ai__Providers__anthropic__BaseUrl`）。容器里连宿主机上的 Ollama 见下文。 |
 | `Ai__DefaultProvider` / `Ai__DefaultModel` | 新智能体和对话的默认模型。 |
 | `Ai__Providers__<名称>__Fallbacks__0__Provider` / `__Model` | 这个供应商的模型出错（限流、欠费、故障）或迟迟没有回应时，按顺序改用的供应商和模型，默认没有。对话和资料会发给备用的供应商，只想用本地模型的不要配。 |
-| `Ai__FallbackAfter` | 模型多久没有任何回应就改用备用模型，默认 `00:02:00`。要比 `Workflows__LlmTimeout` 短，否则工作流先超时。 |
+| `Ai__FallbackAfter` | 模型多久没有任何回应就改用备用模型，默认 `00:02:00`，`0` 为不限。要比 `Workflows__LlmTimeout` 短，否则工作流先超时。 |
 | `Ai__FallbackRest` | 模型出故障后，多久之内先用备用模型，默认 `00:01:00`。 |
 | `Ai__Embeddings__Provider` / `Ai__Embeddings__Model` | 知识库语义检索用的向量模型（协议须为 `openai`）。不配置时只用关键词与字面相似检索。 |
 | `Ai__Embeddings__RequestDimensions` | 请求时要求模型输出的维度，只有部分模型支持（例如 OpenAI `text-embedding-3` 系列），默认不传。无论模型输出多少维，入库前都统一到 1024 维。 |
