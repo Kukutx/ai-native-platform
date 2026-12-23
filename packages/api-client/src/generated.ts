@@ -2147,6 +2147,53 @@ export class ConversationsClient {
         }
         return Promise.resolve<ChatMessageDto[]>(null as any);
     }
+
+    /**
+     * 确认或拒绝助手提交的高风险操作。要由成员本人看过参数后决定，所以不接受 API 密钥。
+     */
+    confirmToolCall(id: string, callId: string, request: ConfirmToolCallRequest, signal?: AbortSignal): Promise<ToolCallDto> {
+        let url_ = this.baseUrl + "/api/conversations/{id}/tool-calls/{callId}/confirmation";
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        if (callId === undefined || callId === null)
+            throw new globalThis.Error("The parameter 'callId' must be defined.");
+        url_ = url_.replace("{callId}", encodeURIComponent("" + callId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            signal,
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processConfirmToolCall(_response);
+        });
+    }
+
+    protected processConfirmToolCall(response: Response): Promise<ToolCallDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ToolCallDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ToolCallDto>(null as any);
+    }
 }
 
 export class CrmCompaniesClient {
@@ -8051,6 +8098,10 @@ export interface ToolCallDto {
     arguments: any;
     result?: any | undefined;
     status?: string | undefined;
+}
+
+export interface ConfirmToolCallRequest {
+    approve: boolean;
 }
 
 export interface PagedResultOfCrmCompanyDto {
