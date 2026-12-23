@@ -125,6 +125,10 @@ export const toolStatus: Record<string, string> = {
   forbidden: '无权限',
   not_found: '不存在',
   invalid_input: '参数有误',
+  needs_confirmation: '等你确认',
+  expired: '没有确认，已作废',
+  declined: '未执行',
+  unknown: '已确认，还没有结果',
 };
 
 export const workflowRunStatus: Record<WorkflowRunStatus, string> = {

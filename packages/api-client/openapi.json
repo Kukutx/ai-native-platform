@@ -1687,6 +1687,51 @@
         }
       }
     },
+    "/api/conversations/{id}/tool-calls/confirmation": {
+      "post": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "确认或拒绝助手提交的高风险操作。要由成员本人看过参数后决定，所以不接受 API 密钥。",
+        "operationId": "Conversations_ConfirmToolCall",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "guid"
+            },
+            "x-position": 1
+          }
+        ],
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmToolCallRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 2
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolCallDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/crm/companies": {
       "get": {
         "tags": [
@@ -8774,6 +8819,30 @@
           "status": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "ConfirmToolCallRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "messageId",
+          "callId",
+          "approve",
+          "messageId",
+          "callId",
+          "approve"
+        ],
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "format": "guid"
+          },
+          "callId": {
+            "type": "string"
+          },
+          "approve": {
+            "type": "boolean"
           }
         }
       },

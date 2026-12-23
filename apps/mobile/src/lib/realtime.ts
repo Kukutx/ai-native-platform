@@ -26,7 +26,8 @@ const invalidation: Record<string, (id: string) => readonly (readonly unknown[])
   work_item: (id) => [['work-items'], ['work-item', id], ['projects'], ['project']],
   run: (id) => [['runs'], ['run', id], ['agents'], ['work-items']],
   approval: () => [['approvals']],
-  conversation: () => [['conversations']],
+  // 消息一并刷新：在别的窗口或设备上确认过的操作，这里的卡片也要跟着变。
+  conversation: (id) => [['conversations'], ['messages', id]],
   module: () => [['session']],
   knowledge_document: () => [['knowledge']],
   memory: () => [['knowledge', 'search']],

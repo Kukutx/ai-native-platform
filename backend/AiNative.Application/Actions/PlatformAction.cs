@@ -11,7 +11,7 @@ public enum ApprovalPolicy
     None = 0,
 
     /// <summary>
-    /// 智能体发起时必须人工审批；人直接操作不受影响。
+    /// 智能体发起时必须人工审批；对话里模型代成员发起时要成员本人确认；人在界面上直接操作不受影响。
     /// </summary>
     RequiredForAgents = 1,
 }

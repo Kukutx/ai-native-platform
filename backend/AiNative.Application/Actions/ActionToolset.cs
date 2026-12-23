@@ -62,7 +62,9 @@ public sealed class ActionToolset
     public static string FormatForModel(ActionInvocationResult result)
     {
         var formatted = Format(result);
-        if (formatted.Length <= MaxModelOutputChars)
+
+        // 等确认的参数是模型自己写的，长度有限；截断后就没有完整的参数可以给成员看、可以执行。
+        if (formatted.Length <= MaxModelOutputChars || result.Status == ActionInvocationStatus.NeedsConfirmation)
         {
             return formatted;
         }
@@ -104,6 +106,7 @@ public sealed class ActionToolset
         ActionInvocationStatus.Forbidden => "forbidden",
         ActionInvocationStatus.NotFound => "not_found",
         ActionInvocationStatus.InvalidInput => "invalid_input",
+        ActionInvocationStatus.NeedsConfirmation => "needs_confirmation",
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
     };
 
@@ -115,6 +118,12 @@ public sealed class ActionToolset
             status = StatusName(result.Status),
             approvalId = result.ApprovalId,
             message = "该操作需要人工审批，已提交审批单。不要重复提交；审批结果出来后你会被唤醒。",
+        }),
+        ActionInvocationStatus.NeedsConfirmation => PlatformJson.Serialize(new
+        {
+            status = StatusName(result.Status),
+            input = result.Input,
+            message = "还没有执行：这个操作要对方本人确认。对话里已经出现确认卡片，请对方核对参数后点「执行」，不要重复调用，也不要说已经完成。对方没有点就继续发消息的话，这次视为没有执行。",
         }),
         _ => PlatformJson.Serialize(new { status = StatusName(result.Status), error = result.Error }),
     };

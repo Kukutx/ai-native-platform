@@ -23,13 +23,20 @@ public enum ActionInvocationStatus
     Forbidden = 3,
     NotFound = 4,
     InvalidInput = 5,
+
+    /// <summary>
+    /// 对话里的高风险动作：参数已检查，等成员本人确认后才执行。
+    /// </summary>
+    NeedsConfirmation = 6,
 }
 
+/// <param name="Input">等成员确认时：检查过的参数（补上默认值、去掉不认识的字段），给成员看的和确认后执行的都是这一份。</param>
 public sealed record ActionInvocationResult(
     ActionInvocationStatus Status,
     JsonElement? Output = null,
     string? Error = null,
-    Guid? ApprovalId = null)
+    Guid? ApprovalId = null,
+    JsonElement? Input = null)
 {
     public bool IsSuccess => Status == ActionInvocationStatus.Succeeded;
 }
@@ -60,6 +67,12 @@ public sealed record ActionInvocationOptions
     /// 调用方额外要求审批的动作键（例如智能体自身配置的审批清单）。
     /// </summary>
     public IReadOnlyCollection<string> ExtraApprovalRequired { get; init; } = [];
+
+    /// <summary>
+    /// 由模型代成员发起（对话）。模型用的是成员的权限，却分不清成员的要求和它读到的文档、备注、外部系统内容里藏的要求，
+    /// 所以高风险动作（和智能体要审批的是同一批）不直接执行，返回 <see cref="ActionInvocationStatus.NeedsConfirmation"/>。
+    /// </summary>
+    public bool ByModelForMember { get; init; }
 }
 
 public interface IActionInvoker
@@ -187,6 +200,13 @@ internal sealed class ActionInvoker(
         if (validationError is not null)
         {
             return new ActionInvocationResult(ActionInvocationStatus.InvalidInput, Error: validationError);
+        }
+
+        if (options.ByModelForMember && action.ApprovalPolicy == ApprovalPolicy.RequiredForAgents)
+        {
+            return new ActionInvocationResult(
+                ActionInvocationStatus.NeedsConfirmation,
+                Input: JsonSerializer.SerializeToElement(typedInput, action.InputType, PlatformJson.Options));
         }
 
         if (options.ApprovedBy is null && RequiresApproval(action, options))

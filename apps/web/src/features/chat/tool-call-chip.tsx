@@ -13,6 +13,10 @@ const statusText: Record<string, string> = {
   forbidden: '无权限',
   not_found: '不存在',
   invalid_input: '参数有误',
+  needs_confirmation: '等你确认',
+  expired: '没有确认，已作废',
+  declined: '未执行',
+  unknown: '已确认，还没有结果',
 };
 
 /** 模型调用平台动作的可视化：动作名称 + 结果状态，悬停显示动作键；等待审批时点击进入审批页。 */
@@ -20,11 +24,12 @@ export function ToolCallChip({ actionKey, status }: { actionKey: string; status?
   const { can } = useSession();
   const title = useActionTitles()(actionKey);
   const pending = status === 'pending_approval';
+  const attention = pending || status === 'needs_confirmation' || status === 'unknown';
   const content = (
     <>
       <Icons.code className='size-3' />
       {title ?? <span className='font-mono'>{actionKey}</span>}
-      {status ? <span className={pending ? 'text-warning' : 'text-muted-foreground'}>· {statusText[status] ?? status}</span> : null}
+      {status ? <span className={attention ? 'text-warning' : 'text-muted-foreground'}>· {statusText[status] ?? status}</span> : null}
     </>
   );
 

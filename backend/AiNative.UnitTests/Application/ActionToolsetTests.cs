@@ -21,6 +21,15 @@ public sealed class ActionToolsetTests
     }
 
     [Fact]
+    public void Waiting_for_the_member_is_explained_to_the_model()
+    {
+        var text = ActionToolset.FormatForModel(new ActionInvocationResult(ActionInvocationStatus.NeedsConfirmation));
+
+        PlatformJson.Parse(text).GetProperty("status").GetString().Should().Be("needs_confirmation");
+        text.Should().Contain("还没有执行");
+    }
+
+    [Fact]
     public void Oversized_results_are_truncated_but_stay_valid_json()
     {
         var output = JsonSerializer.SerializeToElement(new { rows = Enumerable.Range(0, 5_000).Select(i => $"第 {i} 行 😀") });
