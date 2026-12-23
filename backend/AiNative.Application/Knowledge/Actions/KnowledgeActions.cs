@@ -128,6 +128,8 @@ internal sealed class RetainMemoryAction(IRequestDispatcher dispatcher) : Platfo
 
     public override string RequiredFeature => Features.Memory.Use;
 
+    public override bool ReturnsOutsideText => false;
+
     protected override Task<MemoryDto> ExecuteAsync(RetainMemoryInput input, ActionContext context, CancellationToken cancellationToken)
         => dispatcher.SendAsync(new RetainMemoryCommand(input.Content, input.Shared, input.Tags, context.RunId, context.WorkItemId), cancellationToken);
 }

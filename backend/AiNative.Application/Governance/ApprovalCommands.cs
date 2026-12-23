@@ -5,6 +5,7 @@ using AiNative.Application.Actions;
 using AiNative.Application.Agents;
 using AiNative.Application.Common;
 using AiNative.Application.Modules;
+using AiNative.Application.Platform;
 using AiNative.Application.Realtime;
 using AiNative.Application.Tenancy;
 using AiNative.Contracts.Governance;
@@ -22,8 +23,9 @@ public sealed record ListApprovalsQuery(ApprovalStatus? Status = null) : IQuery<
 
 /// <summary>
 /// 不走统一事务：先落定审批结论，再在独立作用域里执行动作，最后回写结果，避免一次失败让结论和执行结果互相牵连。
+/// 处理别人的申请需要 approvals.decide；对话里以成员自己名义提交的，本人可以确认（在界面上本来就能直接做这件事），见处理器。
 /// </summary>
-[RequireFeature(Features.Approvals.Decide)]
+[RequireFeature(Features.Approvals.View)]
 public sealed record DecideApprovalCommand(Guid Id, DecideApprovalRequest Request) : IRequest<ApprovalDto>;
 
 public sealed class DecideApprovalCommandValidator : AbstractValidator<DecideApprovalCommand>
@@ -91,6 +93,7 @@ internal sealed class ApprovalHandlers(
     IWakeupQueue wakeups,
     IChangeFeed changes,
     IServiceProvider services,
+    IAccessResolver access,
     IClusterNode node,
     TimeProvider clock) :
     IRequestHandler<ListApprovalsQuery, IReadOnlyList<ApprovalDto>>,
@@ -113,6 +116,11 @@ internal sealed class ApprovalHandlers(
         var approval = await db.Approvals.AsNoTracking().FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken).ConfigureAwait(false)
                        ?? throw new NotFoundException("approval", request.Id);
         var userId = tenant.Actor.IsUser ? tenant.Actor.Id!.Value : throw new ForbiddenException("只有成员可以处理审批。");
+        if (approval.RequestedBy != tenant.Actor)
+        {
+            tenant.Demand(Features.Approvals.Decide);
+        }
+
         if (approval.Status != ApprovalStatus.Pending)
         {
             throw new ConflictException("approval.already_decided", "该审批已经处理过。");
@@ -185,6 +193,23 @@ internal sealed class ApprovalHandlers(
         return dtos[0];
     }
 
+    /// <summary>
+    /// 申请人此刻的权限；不是成员、已离开或被停用时为空。不能用审批人的权限代替，否则批准就成了提权。
+    /// </summary>
+    private async Task<IReadOnlyList<string>?> MemberFeaturesAsync(Actor requester, CancellationToken cancellationToken)
+    {
+        if (requester is not { IsUser: true, Id: { } userId })
+        {
+            return null;
+        }
+
+        var membershipId = await db.Memberships.AsNoTracking().Where(m => m.UserId == userId).Select(m => (Guid?)m.Id)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return membershipId is { } id
+            ? (await access.ResolveAsync(userId, tenant.TenantId, id, cancellationToken).ConfigureAwait(false))?.Features
+            : null;
+    }
+
     private async Task ExecuteAsync(Approval approval, Agent? agent, Guid approverId, CancellationToken cancellationToken)
     {
         // 以申请人的身份与权限、在独立作用域中执行；人工审批只解除"需要审批"这道闸，不放大权限。
@@ -196,7 +221,13 @@ internal sealed class ApprovalHandlers(
         }
 
         var actor = agent is null ? approval.RequestedBy : Actor.ForAgent(agent.Id);
-        var features = agent?.Permissions ?? (IEnumerable<string>)tenant.Features;
+        var features = agent is not null ? agent.Permissions : await MemberFeaturesAsync(approval.RequestedBy, cancellationToken).ConfigureAwait(false);
+        if (features is null)
+        {
+            approval.ExecutionError = "发起申请的成员已不在当前空间或已被停用，未执行。";
+            return;
+        }
+
         try
         {
             var result = await ActionToolset.InvokeAsync(

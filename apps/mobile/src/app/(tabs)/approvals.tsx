@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { FlatList, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ApprovalDto } from '@ainative/api-client';
+import { canDecideApproval, type ApprovalDto } from '@ainative/api-client';
 import { TabGuard } from '@/components/tab-guard';
 import { Button, Card, Chip, Empty, Field, Muted } from '@/components/ui';
 import { getApi } from '@/lib/api';
 import { approvalStatus, formatTime } from '@/lib/labels';
-import { useCan } from '@/lib/session';
+import { useSession } from '@/lib/session';
 import { usePalette } from '@/lib/theme';
 
 export default function ApprovalsTab() {
@@ -47,7 +47,7 @@ function ApprovalsScreen() {
 
 function ApprovalCard({ approval }: { approval: ApprovalDto }) {
   const p = usePalette();
-  const can = useCan();
+  const { data: session } = useSession();
   const queryClient = useQueryClient();
   const [note, setNote] = useState('');
   const decide = useMutation({
@@ -55,7 +55,7 @@ function ApprovalCard({ approval }: { approval: ApprovalDto }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['approvals'] }),
   });
   const pending = approval.status === 'pending';
-  const decidable = pending && can('approvals.decide');
+  const decidable = pending && canDecideApproval(session, approval);
 
   return (
     <Card>

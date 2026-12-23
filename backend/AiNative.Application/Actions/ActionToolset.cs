@@ -31,6 +31,14 @@ public sealed class ActionToolset
     public IPlatformAction? Resolve(string toolName) => _byToolName.GetValueOrDefault(toolName);
 
     /// <summary>
+    /// 这些消息里有没有外来文字：调用过会带回外来文字的动作就算。找不到的工具（例如外部服务已移除，结果还留在历史里）
+    /// 无从判断，按有算。
+    /// </summary>
+    public bool HasOutsideText(IEnumerable<ChatMessage> messages)
+        => messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>()
+            .Any(call => Resolve(call.Name) is not { ReturnsOutsideText: false });
+
+    /// <summary>
     /// 在独立作用域中以给定身份执行一次工具调用。
     /// </summary>
     public static Task<ActionInvocationResult> InvokeAsync(
@@ -56,12 +64,15 @@ public sealed class ActionToolset
     /// </summary>
     public const int MaxModelOutputChars = 32_000;
 
+    private const string AgentPendingMessage = "该操作需要人工审批，已提交审批单。不要重复提交；审批结果出来后你会被唤醒。";
+
     /// <summary>
     /// 回传给模型的工具结果：状态 + 输出或错误，审批中的给出明确说明。结果总是合法的 JSON，超长时截断。
     /// </summary>
-    public static string FormatForModel(ActionInvocationResult result)
+    /// <param name="pendingMessage">待审批时写给模型的说明，默认按智能体的情形（审批有结论时会被唤醒）。</param>
+    public static string FormatForModel(ActionInvocationResult result, string pendingMessage = AgentPendingMessage)
     {
-        var formatted = Format(result);
+        var formatted = Format(result, pendingMessage);
         if (formatted.Length <= MaxModelOutputChars)
         {
             return formatted;
@@ -107,14 +118,14 @@ public sealed class ActionToolset
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
     };
 
-    private static string Format(ActionInvocationResult result) => result.Status switch
+    private static string Format(ActionInvocationResult result, string pendingMessage) => result.Status switch
     {
         ActionInvocationStatus.Succeeded => PlatformJson.Serialize(new { status = StatusName(result.Status), output = result.Output }),
         ActionInvocationStatus.PendingApproval => PlatformJson.Serialize(new
         {
             status = StatusName(result.Status),
             approvalId = result.ApprovalId,
-            message = "该操作需要人工审批，已提交审批单。不要重复提交；审批结果出来后你会被唤醒。",
+            message = pendingMessage,
         }),
         _ => PlatformJson.Serialize(new { status = StatusName(result.Status), error = result.Error }),
     };

@@ -75,6 +75,20 @@ public sealed partial class ActionContractTests(PostgresFixture postgres) : Inte
     }
 
     [Fact]
+    public void Only_these_actions_promise_a_result_without_outside_text()
+    {
+        // 对话读过外来文字之后，高风险动作要成员确认。没有列在这里的动作一律按“会带回外来文字”处理；
+        // 往这里加之前先确认：结果里没有任何别人能填的描述、备注、评论、文档或外部系统的内容。
+        BuiltInActions().Where(a => !a.ReturnsOutsideText).Select(a => a.Key).Should().BeEquivalentTo(
+            "agents.hire",
+            "agents.list_team",
+            "analytics.list_metrics",
+            "crm.get_pipeline",
+            "erp.get_summary",
+            "memory.retain");
+    }
+
+    [Fact]
     public void Built_in_action_keys_are_not_claimed_by_dynamic_action_sources()
     {
         // 查找动作时先问动态来源（外部 MCP 工具）认不认这个键，认了就不会再找内置动作。

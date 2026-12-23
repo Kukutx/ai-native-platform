@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { ApprovalDto } from '@ainative/api-client';
+import { canDecideApproval, type ApprovalDto } from '@ainative/api-client';
 import { EmptyState } from '@/components/app/empty-state';
 import { PageHeader } from '@/components/app/page-header';
 import { ErrorState } from '@/components/app/query-state';
@@ -70,7 +70,7 @@ function Approvals() {
 }
 
 function ApprovalCard({ approval }: { approval: ApprovalDto }) {
-  const { can } = useSession();
+  const { session } = useSession();
   const queryClient = useQueryClient();
   const [note, setNote] = useState('');
   const decide = useMutation({
@@ -127,9 +127,15 @@ function ApprovalCard({ approval }: { approval: ApprovalDto }) {
             </Link>
           ) : null}
         </div>
-        {pending && can('approvals.decide') ? (
+        {pending && canDecideApproval(session, approval) ? (
           <div className='space-y-2'>
-            <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder='审批意见（可选，会转达给智能体）' rows={2} aria-label='审批意见' />
+            <Textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={approval.requestedBy.kind === 'agent' ? '审批意见（可选，会转达给智能体）' : '审批意见（可选）'}
+              rows={2}
+              aria-label='审批意见'
+            />
             <div className='flex gap-2'>
               <Button disabled={decide.isPending} onClick={() => decide.mutate(true)}>
                 批准并执行

@@ -60,6 +60,12 @@ public sealed record ActionInvocationOptions
     /// 调用方额外要求审批的动作键（例如智能体自身配置的审批清单）。
     /// </summary>
     public IReadOnlyCollection<string> ExtraApprovalRequired { get; init; } = [];
+
+    /// <summary>
+    /// 模型代成员发起，并且这段对话里已经有外来文字（<see cref="IPlatformAction.ReturnsOutsideText"/>）：
+    /// 分不清是成员的意思还是那段文字的意思，高风险动作先提交确认，由人看过参数再执行。
+    /// </summary>
+    public bool AfterOutsideText { get; init; }
 }
 
 public interface IActionInvoker
@@ -251,7 +257,7 @@ internal sealed class ActionInvoker(
     {
         if (!tenant.Actor.IsAgent)
         {
-            return false;
+            return options.AfterOutsideText && action.ApprovalPolicy == ApprovalPolicy.RequiredForAgents;
         }
 
         return action.ApprovalPolicy == ApprovalPolicy.RequiredForAgents

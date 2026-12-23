@@ -121,6 +121,8 @@ internal sealed class McpToolAction(McpServer server, McpToolSnapshot tool, McpT
 
     public ApprovalPolicy ApprovalPolicy => RequiresApproval(server.ApprovalMode, _readOnly) ? ApprovalPolicy.RequiredForAgents : ApprovalPolicy.None;
 
+    public bool ReturnsOutsideText => true;
+
     public Type InputType => typeof(JsonElement);
 
     public JsonElement InputSchema => tool.InputSchema;
