@@ -224,6 +224,25 @@ public sealed class WorkflowTests(PostgresFixture postgres) : IntegrationTest(po
     }
 
     [Fact]
+    public async Task A_run_stops_waiting_when_its_approval_expires()
+    {
+        var auth = await RegisterAsync();
+        using var client = Client(auth.AccessToken);
+        var agent = await StarterAgentAsync(client);
+        var workflowId = await InsertAgentOwnedWorkflowAsync(auth.Session.Tenant.Id, agent.Id,
+            new WorkflowStep { Key = "hire", Name = "招聘", Kind = WorkflowStepKind.Action, ActionKey = "agents.hire", Input = Json("""{ "name": "小研", "title": "研究员", "instructions": "负责市场调研。" }""") });
+        var started = await PostAsync<WorkflowRunSummaryDto>(client, $"/api/workflows/{workflowId}/runs", new StartWorkflowRunRequest());
+        var waiting = await WaitForRunAsync(client, started.Id, WorkflowRunStatus.Waiting);
+
+        await WithDbAsync(db => db.Approvals.IgnoreQueryFilters().Where(a => a.Id == waiting.WaitingApprovalId)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.CreatedAt, DateTimeOffset.UtcNow.AddDays(-31)), Ct));
+
+        var failed = await WaitForRunAsync(client, started.Id, WorkflowRunStatus.Failed);
+        failed.Summary.Error.Should().Contain("没有人处理");
+        (await GetAsync<List<AiNative.Contracts.Agents.AgentDto>>(client, "/api/agents")).Should().HaveCount(1);
+    }
+
+    [Fact]
     public async Task Cancelling_is_refused_while_an_approved_action_is_still_executing()
     {
         var auth = await RegisterAsync();

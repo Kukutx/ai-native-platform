@@ -8,7 +8,7 @@ namespace AiNative.UnitTests.Infrastructure;
 public sealed class ModelGatewayTests
 {
     private static ModelGateway Create(AiOptions options)
-        => new(Options.Create(options), [new AnthropicChatClientFactory(), new OpenAiChatClientFactory(), new DemoChatClientFactory()], NullLogger<ModelGateway>.Instance);
+        => new(Options.Create(options), [new AnthropicChatClientFactory(), new OpenAiChatClientFactory(), new DemoChatClientFactory()], TimeProvider.System, NullLogger<ModelGateway>.Instance);
 
     [Fact]
     public void Falls_back_to_demo_when_default_provider_has_no_key()
@@ -25,7 +25,7 @@ public sealed class ModelGatewayTests
 
             gateway.Default.Provider.Should().Be(ModelGateway.DemoProvider);
             gateway.HasProvider("anthropic").Should().BeFalse();
-            gateway.GetClient("demo", "demo").Should().BeOfType<DemoChatClient>();
+            gateway.GetClient("demo", "demo").GetService(typeof(DemoChatClient)).Should().NotBeNull();
         }
         finally
         {

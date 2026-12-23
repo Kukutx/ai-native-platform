@@ -6,6 +6,7 @@ using AiNative.Application.Ai;
 using AiNative.Application.Crm;
 using AiNative.Application.Erp;
 using AiNative.Application.Files;
+using AiNative.Application.Governance;
 using AiNative.Application.Integrations;
 using AiNative.Application.Knowledge;
 using AiNative.Application.Platform;
@@ -138,6 +139,7 @@ public static class DependencyInjection
 
         // 智能体调度
         services.AddOptions<AgentRunOptions>().BindConfiguration(AgentRunOptions.SectionName);
+        services.AddOptions<ApprovalOptions>().BindConfiguration(ApprovalOptions.SectionName);
         services.AddOptions<SchedulerOptions>().BindConfiguration(SchedulerOptions.SectionName);
         services.AddSingleton<WakeupSignal>();
         services.AddSingleton<IWakeupSignal, BroadcastWakeupSignal>();
