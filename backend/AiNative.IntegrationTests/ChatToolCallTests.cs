@@ -278,8 +278,10 @@ public sealed class ChatToolCallTests(PostgresFixture postgres) : IntegrationTes
             // 执行期间再点一次、再发一条消息都不行；浏览器断开也不影响已经确认的操作。
             (await CodeAsync(await ConfirmAsync(client, conversation.Id, pending))).Should().Be("conversation.busy");
             await browser.CancelAsync();
-            await FluentActions.Awaiting(() => confirming).Should().ThrowAsync<OperationCanceledException>();
             await hold.CommitAsync(Ct);
+
+            // 测试服务器要等服务端处理完才结束这次请求，所以放开锁之后再等它。
+            await ((Task)confirming).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             return true;
         });
 
