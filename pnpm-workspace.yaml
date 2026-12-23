@@ -33,3 +33,6 @@ minimumReleaseAgeExclude:
 overrides:
   '@types/react': 19.3.0
   '@types/react-dom': 19.3.0
+  # GHSA-rwwr-mcmf-whxp (plist < 5.0.1): simple-plist, which Expo's prebuild uses through xcode, asks for 3.x.
+  # Remove once simple-plist accepts a fixed version.
+  plist: ^5.2.2
