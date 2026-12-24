@@ -1,11 +1,12 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { sessionCan, type AuthResponse, type SessionDto } from '@ainative/api-client';
 import { api } from '@/lib/api';
+import { whenSubmitted } from '@/lib/pending';
 import { queryKeys } from '@/lib/query-keys';
-import { readToken, writeToken } from '@/lib/token';
+import { readToken, replaceToken, signInToken, signOutToken, subscribeToken } from '@/lib/token';
 
 interface SessionContextValue {
   token: string | null;
@@ -18,23 +19,24 @@ interface SessionContextValue {
   retrying: boolean;
   signIn: (auth: AuthResponse) => void;
   signOut: () => void;
-  switchTenant: (tenantId: string) => Promise<void>;
+  /** 切换空间；等待期间已经退出或换人登录时不切换，返回 false。 */
+  switchTenant: (tenantId: string) => Promise<boolean>;
   can: (feature: string) => boolean;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
-function subscribe(callback: () => void) {
-  window.addEventListener('ainative:token', callback);
-  window.addEventListener('storage', callback);
-  return () => {
-    window.removeEventListener('ainative:token', callback);
-    window.removeEventListener('storage', callback);
-  };
-}
-
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
+  // 身份一变（登录、退出、切换空间，或在别的标签页退出）就清空缓存：里面的数据属于上一个身份。
+  const subscribe = useCallback(
+    (notify: () => void) =>
+      subscribeToken(() => {
+        queryClient.clear();
+        notify();
+      }),
+    [queryClient],
+  );
   const token = useSyncExternalStore(subscribe, readToken, () => null);
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
@@ -62,23 +64,26 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const signIn = useCallback(
     (auth: AuthResponse) => {
-      queryClient.clear();
+      signInToken(auth.accessToken);
       queryClient.setQueryData(queryKeys.session, auth.session);
-      writeToken(auth.accessToken);
     },
     [queryClient],
   );
 
-  const signOut = useCallback(() => {
-    writeToken(null);
-    queryClient.clear();
-  }, [queryClient]);
-
   const switchTenant = useCallback(
     async (tenantId: string) => {
-      signIn(await api.auth.switchTenant({ tenantId }));
+      const from = readToken();
+      // 切换会清空缓存，还在排队的改动会一起丢掉：先等它们提交到当前空间。
+      await whenSubmitted(queryClient);
+      const auth = await api.auth.switchTenant({ tenantId });
+      if (!from || !replaceToken(from, auth.accessToken)) {
+        return false;
+      }
+
+      queryClient.setQueryData(queryKeys.session, auth.session);
+      return true;
     },
-    [signIn],
+    [queryClient],
   );
 
   // 只在没有会话时关心重试进度，避免后台刷新会话时整个应用跟着重新渲染。
@@ -92,14 +97,19 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       retry: () => void refetch(),
       retrying,
       signIn,
-      signOut,
+      signOut: signOutToken,
       switchTenant,
       can: (feature) => sessionCan(session, feature),
     }),
-    [token, session, isPending, error, refetch, retrying, hydrated, signIn, signOut, switchTenant],
+    [token, session, isPending, error, refetch, retrying, hydrated, signIn, switchTenant],
   );
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  // 身份变化时整个界面重新挂载：填到一半的表单、选中的记录、筛选条件都属于上一个空间，留着会提交到新的空间。
+  return (
+    <SessionContext.Provider value={value}>
+      <Fragment key={token}>{children}</Fragment>
+    </SessionContext.Provider>
+  );
 }
 
 export function useSession() {

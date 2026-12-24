@@ -29,6 +29,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IModuleCatalog, ModuleCatalog>();
         services.AddScoped<IModuleAccess, ModuleAccess>();
+        services.AddSingleton<IdentityCache>();
         services.AddScoped<IAccessResolver, AccessResolver>();
         services.AddSingleton<LoginThrottle>();
         services.AddScoped<IApiKeyAuthenticator, ApiKeyAuthenticator>();

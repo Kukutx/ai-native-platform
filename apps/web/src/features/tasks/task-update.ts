@@ -1,10 +1,11 @@
 'use client';
 
 import { useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PagedResultOfWorkItemDto, UpdateWorkItemRequest, WorkItemDto, WorkItemStatus } from '@ainative/api-client';
 import { useSession } from '@/components/app/session-provider';
 import { api } from '@/lib/api';
+import { usePendingVariables } from '@/lib/pending';
 import { queryKeys } from '@/lib/query-keys';
 
 /**
@@ -33,40 +34,51 @@ export function isClosed(status: WorkItemStatus) {
   return status === 'done' || status === 'cancelled';
 }
 
+interface StatusChange {
+  task: WorkItemDto;
+  status: WorkItemStatus;
+}
+
+const statusChangeKey = ['change-task-status'] as const;
+
 /**
- * 在看板或列表里改任务状态。传入列表的查询键时先在本地改好（乐观更新），失败（例如期间被别人改过）再改回来，
+ * 在看板或列表里改任务状态。改动立即显示（见 usePendingStatus），失败（例如期间被别人改过）时自动复原，
  * 失败原因由全局提示说明。
  */
-export function useChangeTaskStatus(listKey?: QueryKey) {
+export function useChangeTaskStatus() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ task, status }: { task: WorkItemDto; status: WorkItemStatus }) => api.workItems.update(task.id, updateRequest(task, { status })),
-    onMutate: async ({ task, status }) => {
-      if (!listKey) {
-        return undefined;
-      }
-
-      await queryClient.cancelQueries({ queryKey: listKey });
-      const previous = queryClient.getQueryData<PagedResultOfWorkItemDto>(listKey);
-      if (previous) {
-        queryClient.setQueryData<PagedResultOfWorkItemDto>(listKey, {
-          ...previous,
-          items: previous.items.map((item) => (item.id === task.id ? { ...item, status } : item)),
-        });
-      }
-
-      return { previous };
+    mutationKey: statusChangeKey,
+    // 按操作顺序逐个提交：同时发出时，后一次可能先到，最后留下的就是前一次的状态。
+    scope: { id: 'change-task-status' },
+    mutationFn: ({ task, status }: StatusChange) => {
+      // 连续改同一个任务时，前一次已经产生新版本，从新版本改，否则会误报「已被别人修改」。
+      const saved = queryClient.getQueryData<WorkItemDto>(queryKeys.savedWorkItem(task.id));
+      const latest = saved && Date.parse(saved.updatedAt) >= Date.parse(task.updatedAt) ? saved : task;
+      return api.workItems.update(task.id, updateRequest(latest, { status }));
     },
-    onError: (_error, _request, context) => {
-      if (listKey && context?.previous) {
-        queryClient.setQueryData(listKey, context.previous);
-      }
+    onSuccess: (saved) => {
+      queryClient.setQueryData(queryKeys.savedWorkItem(saved.id), saved);
+      queryClient.setQueriesData<PagedResultOfWorkItemDto>(
+        { queryKey: ['work-items'] },
+        (list) => list && { ...list, items: list.items.map((task) => (task.id === saved.id ? saved : task)) },
+      );
     },
-    onSettled: async (_data, _error, { task }) => {
-      await queryClient.invalidateQueries({ queryKey: ['work-items'] });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.workItem(task.id) });
+    // 不等刷新完成：下一次改动紧接着就提交。
+    onSettled: (_data, _error, { task }) => {
+      void queryClient.invalidateQueries({ queryKey: ['work-items'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.workItem(task.id) });
     },
   });
+}
+
+/** 叠加还没保存完的状态变化。 */
+export function usePendingStatus(tasks: WorkItemDto[] | undefined) {
+  const changes = usePendingVariables<StatusChange>(statusChangeKey);
+  return useMemo(() => {
+    const pending = new Map(changes.map(({ task, status }) => [task.id, status]));
+    return tasks?.map((task) => ({ ...task, status: pending.get(task.id) ?? task.status }));
+  }, [tasks, changes]);
 }
 
 /**

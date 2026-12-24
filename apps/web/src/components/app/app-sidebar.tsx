@@ -50,7 +50,11 @@ export function AppSidebar() {
   // 切换失败时由全局错误提示说明原因；成功后回到当前模块的首页，原来打开的记录属于上一个空间。
   const switching = useMutation({
     mutationFn: (tenant: TenantSummaryDto) => switchTenant(tenant.id),
-    onSuccess: (_, tenant) => {
+    onSuccess: (switched, tenant) => {
+      if (!switched) {
+        return;
+      }
+
       toast.success(`已切换到「${tenant.name}」`);
       router.push(active?.href ?? '/');
     },

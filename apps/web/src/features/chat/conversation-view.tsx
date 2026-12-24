@@ -55,13 +55,20 @@ export function ConversationView({
   const [input, setInput] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.data, draft]);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+    };
+  }, []);
 
   async function send() {
     const text = input.trim();
@@ -110,7 +117,8 @@ export function ConversationView({
       if (failed && !lastUserMessageIs(id ? queryClient.getQueryData<ChatMessageDto[]>(queryKeys.messages(id)) : undefined, text)) {
         setInput((current) => current || text);
       }
-      if (id && !conversationId) {
+      // 已经离开（例如切换了空间）时不再跳回这个对话。
+      if (id && !conversationId && mountedRef.current) {
         onCreated?.(id);
       }
     }

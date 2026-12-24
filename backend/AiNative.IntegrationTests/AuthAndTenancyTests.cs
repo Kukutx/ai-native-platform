@@ -6,8 +6,11 @@ using AiNative.Contracts.Common;
 using AiNative.Contracts.Platform;
 using AiNative.Contracts.Work;
 using AiNative.Domain.Identity;
+using AiNative.Infrastructure.Persistence;
 using AiNative.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AiNative.IntegrationTests;
 
@@ -179,5 +182,36 @@ public sealed class AuthAndTenancyTests(PostgresFixture postgres) : IntegrationT
         suspended.IsSuccessStatusCode.Should().BeFalse();
         restored.StatusCode.Should().Be(HttpStatusCode.OK);
         removed.IsSuccessStatusCode.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Access_read_just_before_a_removal_is_not_used_after_it()
+    {
+        var owner = await RegisterAsync();
+        using var ownerClient = Client(owner.AccessToken);
+        var viewer = (await GetAsync<List<RoleDto>>(ownerClient, "/api/roles")).Single(r => r.Key == "viewer");
+        using var memberClient = Client(await AddMemberAsync(ownerClient, "member@example.com", viewer.Id));
+        var member = (await GetAsync<List<MemberDto>>(ownerClient, "/api/members")).Single(m => m.Email == "member@example.com");
+        var workItems = new Uri("/api/work-items", UriKind.Relative);
+
+        // 解析权限先读成员、再读角色。锁住角色表，让成员的请求停在「已经读到旧身份、还没写进缓存」的位置，这时移除成员。
+        Task<HttpResponseMessage> inFlight;
+        await using (var scope = Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+            await db.Database.ExecuteSqlRawAsync("LOCK TABLE roles IN ACCESS EXCLUSIVE MODE", Ct);
+            inFlight = memberClient.GetAsync(workItems, Ct);
+            await EventuallyAsync(
+                () => WithDbAsync(d => d.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_locks WHERE NOT granted AND relation = 'roles'::regclass").SingleAsync(Ct)),
+                waiting => waiting > 0);
+            (await ownerClient.DeleteAsync(new Uri($"/api/members/{member.MembershipId}", UriKind.Relative), Ct)).EnsureSuccessStatusCode();
+            await transaction.RollbackAsync(Ct);
+        }
+
+        using var overlapped = await inFlight;
+        using var afterwards = await memberClient.GetAsync(workItems, Ct);
+
+        afterwards.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 }

@@ -61,16 +61,21 @@ export class RealtimeClient {
   /** 最后一次 start/stop 调用表达的意图，决定排队中的切换要不要执行。 */
   private wanted = false;
   private hasConnected = false;
+  /** 当前连接建立时用的令牌：换了身份（切换空间）要重新连接，否则收到的还是原来空间的变化。 */
+  private connectedAs: string | undefined;
   /** 有过连接失败：这期间的变化没有推送过来，之后第一次连上（哪怕是第一次连上）也要通知重取。 */
   private missedChanges = false;
   private retryAttempt = 0;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
 
+  private readonly token: () => string;
+
   constructor(options: RealtimeOptions) {
+    this.token = () => options.getToken() ?? '';
     this.connection = new HubConnectionBuilder()
       // 跳过协商直接建立 WebSocket：整个连接只有一条长连接，服务端多实例部署时负载均衡不需要会话保持。
       .withUrl(`${options.baseUrl.replace(/\/+$/, '')}/hubs/realtime`, {
-        accessTokenFactory: () => options.getToken() ?? '',
+        accessTokenFactory: () => (this.connectedAs = this.token()),
         skipNegotiation: true,
         transport: HttpTransportType.WebSockets,
       })
@@ -94,11 +99,20 @@ export class RealtimeClient {
   start() {
     this.wanted = true;
     return this.enqueue(async () => {
-      if (!this.wanted || this.connection.state !== HubConnectionState.Disconnected) {
+      if (!this.wanted) {
         return;
       }
 
+      if (this.connection.state !== HubConnectionState.Disconnected) {
+        if (this.connectedAs === this.token()) {
+          return;
+        }
+
+        await this.connection.stop();
+      }
+
       clearTimeout(this.retryTimer);
+      this.connectedAs = this.token();
       try {
         await this.connection.start();
       } catch (error) {

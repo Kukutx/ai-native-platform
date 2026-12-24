@@ -17,7 +17,10 @@ import { AnalyticsNav } from '@/features/analytics/analytics-nav';
 import { comparisonLabels, formatMetric, rangeLabels } from '@/features/analytics/format';
 import { ChangeBadge, MetricChart, useMetricCatalog, useMetricQuery } from '@/features/analytics/metric-view';
 import { api } from '@/lib/api';
+import { usePendingVariables } from '@/lib/pending';
 import { queryKeys } from '@/lib/query-keys';
+
+const reorderKey = ['reorder-reports'] as const;
 
 export default function AnalyticsReportsPage() {
   const { can } = useSession();
@@ -27,26 +30,24 @@ export default function AnalyticsReportsPage() {
   const catalog = useMetricCatalog();
   const manage = can('analytics.manage');
   const reorder = useMutation({
+    mutationKey: reorderKey,
+    // 按操作顺序逐个提交，最后留下的是最后一次排的顺序。
+    scope: { id: 'reorder-reports' },
     mutationFn: (ids: string[]) => api.analytics.reorderReports({ ids }),
-    onMutate: (ids) => {
-      // 先在本地换好位置，避免卡片跳动。
-      const current = queryClient.getQueryData<AnalyticsReportDto[]>(queryKeys.analyticsReports);
-      if (current) {
-        queryClient.setQueryData(
-          queryKeys.analyticsReports,
-          ids.map((id) => current.find((r) => r.id === id)).filter((r): r is AnalyticsReportDto => !!r),
-        );
-      }
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.analyticsReports }),
+    onSuccess: (saved) => queryClient.setQueryData(queryKeys.analyticsReports, saved),
+    // 不等刷新完成：下一次调整紧接着就提交。
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.analyticsReports }),
   });
+  // 先按还没保存完的顺序显示，避免卡片跳动。
+  const order = usePendingVariables<string[]>(reorderKey).at(-1);
+  const ordered = order ? reports.data?.toSorted((a, b) => order.indexOf(a.id) - order.indexOf(b.id)) : reports.data;
   const remove = useMutation({
     mutationFn: (id: string) => api.analytics.deleteReport(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.analyticsReports }),
   });
 
   const move = (index: number, offset: number) => {
-    const ids = reports.data?.map((r) => r.id) ?? [];
+    const ids = ordered?.map((r) => r.id) ?? [];
     const target = index + offset;
     if (target < 0 || target >= ids.length) {
       return;
@@ -80,16 +81,16 @@ export default function AnalyticsReportsPage() {
         </div>
       ) : reports.isError && !reports.data ? (
         <ErrorState query={reports} />
-      ) : reports.data?.length ? (
+      ) : ordered?.length ? (
         <div className='grid gap-4 lg:grid-cols-2'>
-          {reports.data.map((report, index) => (
+          {ordered.map((report, index) => (
             <ReportCard
               key={report.id}
               report={report}
               metric={catalog.data?.find((m) => m.key === report.metric)}
               manage={manage}
               first={index === 0}
-              last={index === reports.data.length - 1}
+              last={index === ordered.length - 1}
               onMove={(offset) => move(index, offset)}
               onDelete={() => void confirm({ title: `删除报表「${report.name}」？`, confirmLabel: '删除' }).then((ok) => ok && remove.mutate(report.id))}
             />

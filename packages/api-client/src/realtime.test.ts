@@ -10,8 +10,8 @@ const FIRST_RETRY_MS = 2_000;
  * 不连真实服务：把 SignalR 连接的 start/stop/state 换成按脚本返回的替身，
  * 只验证 RealtimeClient 自己的状态机（重试、重取通知、启停顺序）。
  */
-function fakeRealtime(outcomes: ('ok' | 'fail')[]) {
-  const client = new RealtimeClient({ baseUrl: 'http://realtime.test', getToken: () => 'token-1' });
+function fakeRealtime(outcomes: ('ok' | 'fail')[], getToken = () => 'token-1') {
+  const client = new RealtimeClient({ baseUrl: 'http://realtime.test', getToken });
   let state = HubConnectionState.Disconnected;
   const fake = { starts: 0, stops: 0, resyncs: 0 };
   Object.defineProperty(client.connection, 'state', { get: () => state, configurable: true });
@@ -85,6 +85,31 @@ test('RealtimeClient：断开后再次启动视为重连，通知重取', async 
   assert.equal(fake.stops, 1);
   assert.equal(fake.starts, 2);
   assert.equal(fake.resyncs, 1);
+});
+
+test('RealtimeClient：换了令牌后紧接着停止、启动，用新令牌重新连接', async () => {
+  let token = 'ann@a';
+  const { client, fake } = fakeRealtime(['ok', 'ok'], () => token);
+  await client.start();
+
+  token = 'ann@b';
+  void client.stop();
+  await client.start();
+
+  assert.equal(fake.stops, 1);
+  assert.equal(fake.starts, 2);
+  assert.equal(client.connected, true);
+});
+
+test('RealtimeClient：令牌没变时紧接着停止、启动，沿用原来的连接', async () => {
+  const { client, fake } = fakeRealtime(['ok', 'ok']);
+  await client.start();
+
+  void client.stop();
+  await client.start();
+
+  assert.equal(fake.stops, 0);
+  assert.equal(fake.starts, 1);
 });
 
 test('RealtimeClient：重复调用 start 只建立一次连接', async () => {

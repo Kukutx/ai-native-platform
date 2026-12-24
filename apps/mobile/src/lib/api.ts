@@ -6,7 +6,12 @@ function config(): ApiConfig {
   return {
     baseUrl: auth.get().baseUrl,
     getToken: () => auth.get().token,
-    onUnauthorized: () => void auth.setToken(null),
+    // 迟到的旧请求不能把刚换上的登录顶掉。
+    onUnauthorized: (token) => {
+      if (auth.get().token === token) {
+        void auth.setToken(null);
+      }
+    },
   };
 }
 

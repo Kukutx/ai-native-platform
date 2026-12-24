@@ -10,7 +10,6 @@ using AiNative.Domain.Modules;
 using AiNative.Domain.Tenancy;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace AiNative.Application.Platform;
 
@@ -88,7 +87,7 @@ internal sealed class MemberHandlers(
     IAppDbContext db,
     ITenantContext tenant,
     IPasswordHasher passwords,
-    IMemoryCache cache,
+    IdentityCache cache,
     IPostCommitActions postCommit,
     IClusterBus cluster) :
     IRequestHandler<ListMembersQuery, IReadOnlyList<MemberDto>>,
@@ -201,7 +200,7 @@ internal sealed class MemberHandlers(
         => new(m.Id, u.Id, u.Email, u.DisplayName, m.IsOwner, m.Status, m.OrganizationId, m.RoleIds, m.CreatedAt);
 }
 
-internal sealed class RoleHandlers(IAppDbContext db, ITenantContext tenant, IMemoryCache cache, IPostCommitActions postCommit, IClusterBus cluster) :
+internal sealed class RoleHandlers(IAppDbContext db, ITenantContext tenant, IdentityCache cache, IPostCommitActions postCommit, IClusterBus cluster) :
     IRequestHandler<ListRolesQuery, IReadOnlyList<RoleDto>>,
     IRequestHandler<CreateRoleCommand, RoleDto>,
     IRequestHandler<UpdateRoleCommand, RoleDto>,

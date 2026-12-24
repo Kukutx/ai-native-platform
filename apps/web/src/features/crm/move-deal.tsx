@@ -1,13 +1,14 @@
 'use client';
 
-import { useState } from 'react';
-import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CrmDealDto, CrmPipelineDto, CrmStageDto } from '@ainative/api-client';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
+import { usePendingVariables } from '@/lib/pending';
 
 export interface MoveRequest {
   deal: CrmDealDto;
@@ -15,44 +16,49 @@ export interface MoveRequest {
   note?: string;
 }
 
-/**
- * 推进商机。传入看板的查询键时先在本地把卡片挪过去（乐观更新），失败再挪回来。
- */
-export function useMoveDeal(pipelineKey?: QueryKey) {
+const moveKey = ['move-deal'] as const;
+
+/** 推进商机。看板上的卡片立即挪过去（见 usePendingMoves），失败时自动复原。 */
+export function useMoveDeal() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: moveKey,
+    // 按操作顺序逐个提交：连续推进同一个商机时，最后停在最后一次选的阶段。
+    scope: { id: 'move-deal' },
     mutationFn: ({ deal, stage, note }: MoveRequest) => api.crm.deals.move(deal.id, { stageId: stage.id, note }),
-    onMutate: async ({ deal, stage }) => {
-      if (!pipelineKey) {
-        return undefined;
-      }
-
-      await queryClient.cancelQueries({ queryKey: pipelineKey });
-      const previous = queryClient.getQueryData<CrmPipelineDto>(pipelineKey);
-      if (previous) {
-        const moved = { ...deal, stageId: stage.id, stageName: stage.name, probability: stage.probability };
-        queryClient.setQueryData<CrmPipelineDto>(pipelineKey, {
-          ...previous,
-          stages: previous.stages.map((column) => {
-            const without = column.deals.filter((d) => d.id !== deal.id);
-            if (column.stage.id === stage.id) {
-              return { ...column, dealCount: column.dealCount + 1, deals: [moved, ...without] };
-            }
-
-            return without.length === column.deals.length ? column : { ...column, dealCount: column.dealCount - 1, deals: without };
-          }),
-        });
-      }
-
-      return { previous };
+    onSuccess: (_deal, move) => {
+      queryClient.setQueriesData<CrmPipelineDto>({ queryKey: ['crm', 'pipeline'] }, (pipeline) => pipeline && applyMove(pipeline, move));
     },
-    onError: (_error, _request, context) => {
-      if (pipelineKey && context?.previous) {
-        queryClient.setQueryData(pipelineKey, context.previous);
-      }
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['crm'] }),
+    // 不等刷新完成：下一次推进紧接着就提交。
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['crm'] }),
   });
+}
+
+/** 叠加还没保存完的推进。 */
+export function usePendingMoves(pipeline: CrmPipelineDto | undefined) {
+  const moves = usePendingVariables<MoveRequest>(moveKey);
+  return useMemo(() => pipeline && moves.reduce(applyMove, pipeline), [pipeline, moves]);
+}
+
+function applyMove(pipeline: CrmPipelineDto, { deal: { id }, stage }: MoveRequest): CrmPipelineDto {
+  const from = pipeline.stages.find((column) => column.deals.some((d) => d.id === id));
+  const deal = from?.deals.find((d) => d.id === id);
+  // 刷新后的数据可能已经包含这次推进。
+  if (!from || !deal || from.stage.id === stage.id) {
+    return pipeline;
+  }
+
+  const moved = { ...deal, stageId: stage.id, stageName: stage.name, probability: stage.probability };
+  return {
+    ...pipeline,
+    stages: pipeline.stages.map((column) => {
+      if (column === from) {
+        return { ...column, dealCount: column.dealCount - 1, deals: column.deals.filter((d) => d.id !== id) };
+      }
+
+      return column.stage.id === stage.id ? { ...column, dealCount: column.dealCount + 1, deals: [moved, ...column.deals] } : column;
+    }),
+  };
 }
 
 /** 赢单、输单时请对方写下原因（可留空），会记入阶段变化。 */

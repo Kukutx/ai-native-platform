@@ -30,8 +30,10 @@ export function TaskPicker({
   const term = useDeferredValue(search.trim());
   const results = useQuery({
     queryKey: queryKeys.workItems({ search: term, projectId, picker: true }),
-    queryFn: async ({ signal }) =>
-      (await api.workItems.list(undefined, undefined, undefined, term || undefined, false, 1, 10, projectId, undefined, undefined, undefined, signal)).items,
+    queryFn: ({ signal }) =>
+      api.workItems.list(undefined, undefined, undefined, term || undefined, false, 1, 10, projectId, undefined, undefined, undefined, signal),
+    // 任务列表的缓存都是同一种结构（分页结果），改状态后统一更新，见 useChangeTaskStatus。
+    select: (page) => page.items,
     enabled: open,
     placeholderData: keepPreviousData,
   });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
 import { toast } from 'sonner';
@@ -50,6 +50,17 @@ export function Providers({ children }: { children: React.ReactNode }) {
         }),
       }),
   );
+
+  // 界面已经先显示了改动，但请求还没完成：这时关闭或刷新页面会丢掉还没发出的，让浏览器先问一句。
+  useEffect(() => {
+    const confirmLeaving = (event: BeforeUnloadEvent) => {
+      if (queryClient.isMutating() > 0) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('beforeunload', confirmLeaving);
+    return () => window.removeEventListener('beforeunload', confirmLeaving);
+  }, [queryClient]);
 
   return (
     <ThemeProvider attribute='class' defaultTheme='system' enableSystem disableTransitionOnChange>

@@ -16,7 +16,7 @@ import { TaskBoard } from '@/features/tasks/task-board';
 import { TaskCreateDialog } from '@/features/tasks/task-create-dialog';
 import { clientFilter, parseAssignee, priorityFilter, TaskFilterBar, taskFilterDefaults } from '@/features/tasks/task-filters';
 import { TaskList } from '@/features/tasks/task-list';
-import { useAssigneeNames, useChangeTaskStatus } from '@/features/tasks/task-update';
+import { useAssigneeNames, useChangeTaskStatus, usePendingStatus } from '@/features/tasks/task-update';
 import { useUrlState } from '@/hooks/use-url-state';
 import { api } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
@@ -76,8 +76,9 @@ function Tasks() {
     enabled: can('projects.view'),
   });
   const projectNames = useMemo(() => new Map(projects.data?.items.map((p) => [p.id, p.name])), [projects.data]);
-  const changeStatus = useChangeTaskStatus(listKey);
-  const matched = (local ? tasks.data?.items.filter(local) : tasks.data?.items) ?? [];
+  const changeStatus = useChangeTaskStatus();
+  const items = usePendingStatus(tasks.data?.items);
+  const matched = (local ? items?.filter(local) : items) ?? [];
   const total = paged ? (tasks.data?.total ?? 0) : matched.length;
   const shown = view === 'list' && !paged ? matched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : matched;
   // 只载入了一部分时提示：看板和“未指派”筛选都只覆盖前 200 个（按优先级、编号倒序）。

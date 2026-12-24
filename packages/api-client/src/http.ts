@@ -42,8 +42,8 @@ export interface ApiConfig {
   baseUrl: string;
   /** 当前访问令牌；未登录返回 null。 */
   getToken: () => string | null | undefined;
-  /** 令牌失效（401）时回调，客户端据此回到登录页。 */
-  onUnauthorized?: () => void;
+  /** 令牌失效（401）时回调，参数是那次请求用的令牌：等待答复期间可能已经换过令牌，客户端应先比对再回到登录页。 */
+  onUnauthorized?: (token: string) => void;
   /** 自定义 fetch（例如 Expo 的 expo/fetch 支持流式读取）。 */
   fetch?: typeof fetch;
 }
@@ -62,7 +62,7 @@ export function createHttp(config: ApiConfig): HttpLike {
 
       const response = await doFetch(url, { ...init, headers });
       if (response.status === 401 && token) {
-        config.onUnauthorized?.();
+        config.onUnauthorized?.(token);
       }
 
       return response;
