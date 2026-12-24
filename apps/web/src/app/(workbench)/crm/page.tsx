@@ -25,7 +25,7 @@ import { CrmNav } from '@/features/crm/crm-nav';
 import { DealFormDialog } from '@/features/crm/deal-form-dialog';
 import { DealList } from '@/features/crm/deal-list';
 import { FieldSettingsDialog } from '@/features/crm/field-settings-dialog';
-import { CloseDealDialog, useMoveDeal, type MoveRequest } from '@/features/crm/move-deal';
+import { CloseDealDialog, useMoveDeal, usePendingMoves, type MoveRequest } from '@/features/crm/move-deal';
 import { StageSettingsDialog } from '@/features/crm/stage-settings-dialog';
 import { isOverdue } from '@/features/crm/utils';
 import { useUrlState } from '@/hooks/use-url-state';
@@ -57,11 +57,11 @@ function CrmDeals() {
   const [closing, setClosing] = useState<MoveRequest | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const ownerUserId = mine ? session?.user.id : undefined;
-  const pipelineKey = queryKeys.crmPipeline(ownerUserId);
-  const pipeline = useQuery({ queryKey: pipelineKey, queryFn: ({ signal }) => api.crm.deals.pipeline(ownerUserId, signal), enabled: view === 'board' });
+  const pipeline = useQuery({ queryKey: queryKeys.crmPipeline(ownerUserId), queryFn: ({ signal }) => api.crm.deals.pipeline(ownerUserId, signal), enabled: view === 'board' });
+  const board = usePendingMoves(pipeline.data);
   // 阶段设置需要阶段列表：看板从销售漏斗里取，列表视图从阶段目录取。
   const stageCatalog = useQuery({ ...catalogQueries.crmStages(), enabled: view === 'list' });
-  const move = useMoveDeal(pipelineKey);
+  const move = useMoveDeal();
   const manage = can('crm.manage');
 
   const requestMove = (deal: CrmDealDto, stage: CrmStageDto) => {
@@ -76,8 +76,8 @@ function CrmDeals() {
       setClosing({ deal, stage });
     }
   };
-  const findDeal = (id: string) => pipeline.data?.stages.flatMap((s) => s.deals).find((d) => d.id === id);
-  const stages = pipeline.data?.stages.map((s) => s.stage) ?? stageCatalog.data ?? [];
+  const findDeal = (id: string) => board?.stages.flatMap((s) => s.deals).find((d) => d.id === id);
+  const stages = board?.stages.map((s) => s.stage) ?? stageCatalog.data ?? [];
 
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-6 p-6'>
@@ -138,17 +138,17 @@ function CrmDeals() {
         <DealList filters={filters} onChange={setFilters} ownerUserId={ownerUserId} />
       ) : pipeline.isPending ? (
         <Skeleton className='h-64 w-full' />
-      ) : pipeline.isError && !pipeline.data ? (
+      ) : pipeline.isError && !board ? (
         <ErrorState query={pipeline} />
-      ) : pipeline.data ? (
+      ) : board ? (
         <>
           <div className='grid gap-4 sm:grid-cols-3'>
-            <StatCard label='进行中' value={formatTotals(pipeline.data.openTotals)} />
-            <StatCard label='加权预测' hint='按各阶段成交概率折算' value={formatTotals(pipeline.data.weightedTotals)} />
-            <StatCard label='本月赢单' value={formatTotals(pipeline.data.wonThisMonth)} />
+            <StatCard label='进行中' value={formatTotals(board.openTotals)} />
+            <StatCard label='加权预测' hint='按各阶段成交概率折算' value={formatTotals(board.weightedTotals)} />
+            <StatCard label='本月赢单' value={formatTotals(board.wonThisMonth)} />
           </div>
           <div className='flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2'>
-            {pipeline.data.stages.map((column) => (
+            {board.stages.map((column) => (
               <div
                 key={column.stage.id}
                 className={cn(
@@ -175,7 +175,7 @@ function CrmDeals() {
                   }
                 }}
               >
-                <ColumnHeader column={column} closedWindowDays={pipeline.data.closedWindowDays} />
+                <ColumnHeader column={column} closedWindowDays={board.closedWindowDays} />
                 <div className='flex min-h-16 flex-col gap-2 overflow-y-auto'>
                   {column.deals.map((deal) => (
                     <DealCard key={deal.id} deal={deal} stages={stages} draggable={manage} onMove={(stage) => requestMove(deal, stage)} />
