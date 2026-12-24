@@ -97,6 +97,20 @@ test('旧令牌迟到的 401 不影响新的登录', () => {
   assert.equal(tab.read(), 'fresh');
 });
 
+test('旧令牌迟到的 401 不会把标签页带到另一个标签页的空间', () => {
+  const { open } = browser();
+  const first = open();
+  first.signIn('ann@a');
+  const second = open();
+  assert.equal(second.read(), 'ann@a');
+  first.replace('ann@a', 'ann@b');
+  second.activate();
+
+  first.reject('ann@expired');
+
+  assert.equal(first.read(), 'ann@b');
+});
+
 test('令牌失效时退出；同一次登录里有更新的令牌时改用它', () => {
   const { open } = browser();
   const first = open();
