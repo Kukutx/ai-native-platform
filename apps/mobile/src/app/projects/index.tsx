@@ -45,7 +45,7 @@ export default function ProjectsScreen() {
           </View>
         }
         ListEmptyComponent={
-          projects.isPending ? null : <Empty title={term ? '没有找到' : '还没有项目'} hint={term ? '换个关键字试试。' : '在网页端新建，或者在对话里让智能体帮你规划一个项目。'} />
+          projects.isPending ? undefined : <Empty title={term ? '没有找到' : '还没有项目'} hint={term ? '换个关键字试试。' : '在网页端新建，或者在对话里让智能体帮你规划一个项目。'} />
         }
         renderItem={({ item }) => (
           <Pressable

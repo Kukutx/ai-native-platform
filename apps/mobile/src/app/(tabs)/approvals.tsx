@@ -38,7 +38,7 @@ function ApprovalsScreen() {
             <Chip label='全部' active={!pendingOnly} onPress={() => setPendingOnly(false)} />
           </View>
         }
-        ListEmptyComponent={approvals.isPending ? null : <Empty title={pendingOnly ? '没有待处理的审批' : '还没有审批记录'} />}
+        ListEmptyComponent={approvals.isPending ? undefined : <Empty title={pendingOnly ? '没有待处理的审批' : '还没有审批记录'} />}
         renderItem={({ item }) => <ApprovalCard approval={item} />}
       />
     </View>

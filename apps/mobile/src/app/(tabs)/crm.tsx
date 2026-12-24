@@ -155,7 +155,7 @@ function CrmScreen() {
             ) : null}
           </View>
         }
-        ListEmptyComponent={rows.isPending ? null : <Empty title={term ? '没有找到' : '这里还是空的'} hint={term ? '换个关键字试试。' : '点右上角新建，或者在对话里让智能体帮你录入。'} />}
+        ListEmptyComponent={rows.isPending ? undefined : <Empty title={term ? '没有找到' : '这里还是空的'} hint={term ? '换个关键字试试。' : '点右上角新建，或者在对话里让智能体帮你录入。'} />}
         renderItem={({ item }) => (
           <Pressable onPress={() => router.push(item.href)} style={[styles.card, { backgroundColor: p.card, borderColor: p.border }]}>
             <View style={styles.cardTop}>

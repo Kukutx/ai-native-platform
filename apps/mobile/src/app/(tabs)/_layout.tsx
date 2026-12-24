@@ -13,7 +13,7 @@ type IconName = keyof typeof Ionicons.glyphMap;
 
 function icon(name: IconName) {
   return function TabIcon({ color, size }: { color: ColorValue; size: number }) {
-    return <Ionicons name={name} color={color} size={size} />;
+    return <Ionicons name={name} color={color as string} size={size} />;
   };
 }
 

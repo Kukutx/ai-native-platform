@@ -57,7 +57,7 @@ function KnowledgeScreen() {
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps='handled'
           ListHeaderComponent={header}
-          ListEmptyComponent={results.isPending ? null : <Empty title='没有找到相关内容' hint='换个说法试试。' />}
+          ListEmptyComponent={results.isPending ? undefined : <Empty title='没有找到相关内容' hint='换个说法试试。' />}
           renderItem={({ item }) => (
             <Pressable
               disabled={item.sourceKind !== 'document'}
@@ -84,7 +84,7 @@ function KnowledgeScreen() {
           keyboardShouldPersistTaps='handled'
           refreshControl={<RefreshControl refreshing={documents.isRefetching} onRefresh={() => void documents.refetch()} />}
           ListHeaderComponent={header}
-          ListEmptyComponent={documents.isPending ? null : <Empty title='知识库还是空的' hint='在 Web 或桌面端添加文档后，这里可以随时检索。' />}
+          ListEmptyComponent={documents.isPending ? undefined : <Empty title='知识库还是空的' hint='在 Web 或桌面端添加文档后，这里可以随时检索。' />}
           renderItem={({ item }) => (
             <Pressable onPress={() => openDocument(item.id)} style={[styles.card, { backgroundColor: p.card, borderColor: p.border }]}>
               <Text style={{ color: p.text, fontSize: 15, fontWeight: '500' }} numberOfLines={2}>

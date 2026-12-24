@@ -56,7 +56,7 @@ function TasksScreen() {
           </View>
         }
         ListEmptyComponent={
-          tasks.isPending ? null : <Empty title='没有任务' hint={manage ? '点右上角新建任务，指派给智能体后它会自动开始处理。' : undefined} />
+          tasks.isPending ? undefined : <Empty title='没有任务' hint={manage ? '点右上角新建任务，指派给智能体后它会自动开始处理。' : undefined} />
         }
         renderItem={({ item }) => (
           <Pressable

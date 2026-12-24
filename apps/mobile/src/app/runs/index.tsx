@@ -49,7 +49,7 @@ export default function RunsScreen() {
                 <Chip key={a.id} label={a.name} active={agentId === a.id} onPress={() => setAgentId(a.id)} />
               ))}
             </ScrollView>
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           runs.isPending ? (
@@ -60,7 +60,7 @@ export default function RunsScreen() {
             <Empty title='还没有执行记录' hint='给智能体指派任务或手动唤醒后，这里会出现它的执行过程。' />
           )
         }
-        ListFooterComponent={runs.isFetchingNextPage ? <ActivityIndicator color={p.muted} /> : null}
+        ListFooterComponent={runs.isFetchingNextPage ? <ActivityIndicator color={p.muted} /> : undefined}
         renderItem={({ item }) => <RunRow run={item} showAgent={!agentId} />}
       />
     </View>
