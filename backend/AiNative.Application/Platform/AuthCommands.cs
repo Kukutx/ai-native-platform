@@ -18,7 +18,6 @@ using AiNative.Domain.Modules;
 using AiNative.Domain.Tenancy;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 
 namespace AiNative.Application.Platform;
@@ -81,7 +80,7 @@ internal sealed class AuthHandlers(
     IModelGateway models,
     IOptions<RegistrationOptions> registration,
     LoginThrottle throttle,
-    IMemoryCache cache,
+    IdentityCache cache,
     IPostCommitActions postCommit,
     IClusterBus cluster,
     TimeProvider clock) :

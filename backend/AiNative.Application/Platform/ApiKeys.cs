@@ -10,7 +10,6 @@ using AiNative.Contracts.Platform;
 using AiNative.Domain.Identity;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace AiNative.Application.Platform;
 
@@ -71,7 +70,7 @@ internal sealed class ApiKeyHandlers(
     IAppDbContext db,
     ITenantContext tenant,
     IModuleCatalog catalog,
-    IMemoryCache cache,
+    IdentityCache cache,
     IPostCommitActions postCommit,
     IClusterBus cluster,
     TimeProvider clock) :
@@ -115,10 +114,10 @@ internal sealed class ApiKeyHandlers(
                   ?? throw new NotFoundException("api_key", request.Id);
         key.Revoke(clock.GetUtcNow());
 
-        // 本实例立即失效，并广播给其他实例（广播丢失时最多再保留 ApiKeyAuthenticator.CacheDuration）。
+        // 本实例立即失效，并广播给其他实例（广播丢失时最多再沿用一个缓存周期）。
         postCommit.Enqueue(_ =>
         {
-            cache.Remove(ApiKeyAuthenticator.CacheKey(key.Prefix));
+            cache.Evict([ApiKeyAuthenticator.CacheKey(key.Prefix)]);
             cluster.Publish(ClusterTopics.ApiKeyCacheInvalidated, key.Prefix);
             return Task.CompletedTask;
         });
@@ -145,10 +144,9 @@ internal sealed class ApiKeyAuthenticator(
     IAppDbContext db,
     IAccessResolver access,
     IModuleCatalog catalog,
-    IMemoryCache cache,
+    IdentityCache cache,
     TimeProvider clock) : IApiKeyAuthenticator
 {
-    internal static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan LastUsedResolution = TimeSpan.FromMinutes(5);
 
     private sealed record CachedKey(Guid Id, Guid TenantId, Guid UserId, Guid MembershipId, string SecretHash, List<string> Features,
@@ -162,12 +160,13 @@ internal sealed class ApiKeyAuthenticator(
         }
 
         var cacheKey = CacheKey(prefix);
-        if (!cache.TryGetValue(cacheKey, out CachedKey? key))
+        var version = cache.Version;
+        if (!cache.TryGet(cacheKey, out CachedKey? key))
         {
             key = await db.ApiKeys.IgnoreQueryFilters().AsNoTracking().Where(k => k.Prefix == prefix)
                 .Select(k => new CachedKey(k.Id, k.TenantId, k.UserId, k.MembershipId, k.SecretHash, k.Features, k.ExpiresAt, k.RevokedAt, k.LastUsedAt))
                 .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-            cache.Set(cacheKey, key, CacheDuration);
+            cache.Store(cacheKey, key, version);
         }
 
         var now = clock.GetUtcNow();
@@ -186,7 +185,7 @@ internal sealed class ApiKeyAuthenticator(
         {
             await db.ApiKeys.IgnoreQueryFilters().Where(k => k.Id == key.Id)
                 .ExecuteUpdateAsync(s => s.SetProperty(k => k.LastUsedAt, now), cancellationToken).ConfigureAwait(false);
-            cache.Set(cacheKey, key with { LastUsedAt = now }, CacheDuration);
+            cache.Store(cacheKey, key with { LastUsedAt = now }, version);
         }
 
         return new ApiKeyAccess(key.Id, resolved with { Features = Restrict(resolved.Features, key.Features) });
@@ -206,7 +205,7 @@ internal sealed class ApiKeyAuthenticator(
 /// <summary>
 /// 其他实例上吊销了 API 密钥后，清掉本实例对应的缓存。
 /// </summary>
-internal sealed class ApiKeyCacheInvalidationHandler(IMemoryCache cache) : IClusterMessageHandler
+internal sealed class ApiKeyCacheInvalidationHandler(IdentityCache cache) : IClusterMessageHandler
 {
     public string Topic => ClusterTopics.ApiKeyCacheInvalidated;
 
@@ -214,7 +213,7 @@ internal sealed class ApiKeyCacheInvalidationHandler(IMemoryCache cache) : IClus
     {
         if (payload.GetString() is { } prefix)
         {
-            cache.Remove(ApiKeyAuthenticator.CacheKey(prefix));
+            cache.Evict([ApiKeyAuthenticator.CacheKey(prefix)]);
         }
 
         return Task.CompletedTask;

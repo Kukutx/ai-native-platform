@@ -6,7 +6,6 @@ using AiNative.Application.Modules;
 using AiNative.Application.Tenancy;
 using AiNative.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace AiNative.Application.Platform;
 
@@ -22,18 +21,17 @@ public interface IAccessResolver
     Task<ResolvedAccess?> ResolveAsync(Guid userId, Guid tenantId, Guid membershipId, CancellationToken cancellationToken = default);
 }
 
-internal sealed class AccessResolver(IAppDbContext db, IMemoryCache cache) : IAccessResolver
+internal sealed class AccessResolver(IAppDbContext db, IdentityCache cache) : IAccessResolver
 {
-    private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(10);
-
     public async Task<ResolvedAccess?> ResolveAsync(Guid userId, Guid tenantId, Guid membershipId, CancellationToken cancellationToken = default)
     {
         var key = CacheKey(membershipId);
-        if (cache.TryGetValue(key, out ResolvedAccess? cached) && cached is not null && cached.UserId == userId && cached.TenantId == tenantId)
+        if (cache.TryGet(key, out ResolvedAccess? cached) && cached is not null && cached.UserId == userId && cached.TenantId == tenantId)
         {
             return cached;
         }
 
+        var version = cache.Version;
         var row = await db.Memberships.IgnoreQueryFilters().AsNoTracking()
             .Where(m => m.Id == membershipId && m.UserId == userId && m.TenantId == tenantId)
             .Select(m => new { Membership = m, TokenVersion = db.Users.Where(u => u.Id == m.UserId).Select(u => u.TokenVersion).FirstOrDefault() })
@@ -62,7 +60,7 @@ internal sealed class AccessResolver(IAppDbContext db, IMemoryCache cache) : IAc
         }
 
         var access = new ResolvedAccess(tenantId, userId, membershipId, membership.IsOwner, features, row.TokenVersion);
-        cache.Set(key, access, CacheDuration);
+        cache.Store(key, access, version);
         return access;
     }
 
@@ -72,7 +70,7 @@ internal sealed class AccessResolver(IAppDbContext db, IMemoryCache cache) : IAc
     /// 成员被停用、移除或权限变化时调用：提交成功后清掉本实例的缓存，并广播给其他实例一起清掉，
     /// 任何实例上的下一个请求都按新权限鉴权（广播丢失时最多再沿用一个缓存周期）。
     /// </summary>
-    internal static void InvalidateAfterCommit(IMemoryCache cache, IPostCommitActions postCommit, IClusterBus cluster, IReadOnlyCollection<Guid> membershipIds)
+    internal static void InvalidateAfterCommit(IdentityCache cache, IPostCommitActions postCommit, IClusterBus cluster, IReadOnlyCollection<Guid> membershipIds)
     {
         if (membershipIds.Count == 0)
         {
@@ -87,19 +85,13 @@ internal sealed class AccessResolver(IAppDbContext db, IMemoryCache cache) : IAc
         });
     }
 
-    internal static void Remove(IMemoryCache cache, IEnumerable<Guid> membershipIds)
-    {
-        foreach (var id in membershipIds)
-        {
-            cache.Remove(CacheKey(id));
-        }
-    }
+    internal static void Remove(IdentityCache cache, IEnumerable<Guid> membershipIds) => cache.Evict(membershipIds.Select(CacheKey));
 }
 
 /// <summary>
 /// 其他实例上成员或角色变化后，清掉本实例对应的权限缓存。
 /// </summary>
-internal sealed class AccessCacheInvalidationHandler(IMemoryCache cache) : IClusterMessageHandler
+internal sealed class AccessCacheInvalidationHandler(IdentityCache cache) : IClusterMessageHandler
 {
     public string Topic => ClusterTopics.AccessCacheInvalidated;
 
