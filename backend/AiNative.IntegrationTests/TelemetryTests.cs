@@ -71,7 +71,7 @@ public sealed class TelemetryTests(PostgresFixture postgres) : IntegrationTest(p
         using var scope = new AssertionScope();
         inTurn.Where(s => s.Source.Name == Telemetry.SourceName).Select(s => s.DisplayName)
             .Should().Equal([chat, "execute_tool tasks.create", chat], "请求头里写着不记也要记");
-        inTurn.Where(s => s.DisplayName == chat).Select(s => s.GetTagItem("gen_ai.usage.input_tokens")).Should().Contain(100L);
+        inTurn.Where(s => s.DisplayName == chat).Select(s => $"{s.GetTagItem("gen_ai.usage.input_tokens")}").Should().Contain("100");
         inTurn.Should().Contain(s => s.Source.Name == "Npgsql");
         run.ParentSpanId.Should().Be(default(ActivitySpanId));
         all.Should().Contain(s => s.TraceId == run.TraceId && s.DisplayName == chat);
