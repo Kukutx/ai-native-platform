@@ -76,6 +76,7 @@ openssl rand -base64 48   # 令牌签名密钥
 | `Cors__AllowedOrigins__N` | 允许跨域访问的来源。默认已包含桌面端（Tauri）的来源；镜像自带的 Web 页面同源，不需要配置。只有把 Web 单独部署到另一个域名时才需要加。 |
 | `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | 信任反向代理传来的 `X-Forwarded-For` / `X-Forwarded-Proto`。示例 Compose 里已打开，此时应用端口只应通过反向代理访问。 |
 | `Serilog__MinimumLevel__Default` | 日志级别，默认 `Information`。日志写到标准输出，用 `docker compose logs` 查看。 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | 填了才导出追踪和指标，见[追踪与指标](#追踪与指标)。 |
 
 ### 接入其他模型
 
@@ -225,6 +226,12 @@ docker compose up -d --build
 
 - `/health/live`：进程存活。镜像自带的 Docker 健康检查用它。
 - `/health/ready`：能连上数据库，适合负载均衡或 Kubernetes 的就绪探针。
+
+## 追踪与指标
+
+把 `OTEL_EXPORTER_OTLP_ENDPOINT` 指向任何支持 OpenTelemetry（OTLP）的后端，例如 Grafana、Jaeger、Aspire 面板或各家云监控，就能看到一次对话、一次智能体运行或一次工作流执行里依次调用了哪些模型和动作、各用了多久和多少 token、错在哪一步。协议、请求头和服务名用标准变量：`OTEL_EXPORTER_OTLP_PROTOCOL`、`OTEL_EXPORTER_OTLP_HEADERS`、`OTEL_SERVICE_NAME`（默认 `ainative`）。不填则完全关闭。
+
+导出的只有编号、模型名、动作名、路由模板、主机名、数据库名、SQL 模板、用量、耗时和错误类别。提问、回答、动作参数、错误详情、具体网址、令牌、成员的 IP 都不导出，也没有打开它们的开关；日志不走这里。静态文件、健康检查和后台轮询不进追踪，只计入指标。
 
 ## 多实例部署
 

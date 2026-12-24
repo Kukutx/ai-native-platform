@@ -1,6 +1,7 @@
 using AiNative.Application.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace AiNative.Infrastructure.Persistence;
 
@@ -22,5 +23,7 @@ internal static class PersistenceSetup
     public static void Configure(DbContextOptionsBuilder options, string connectionString)
         => options
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
-            .UseSnakeCaseNamingConvention();
+            .UseSnakeCaseNamingConvention()
+            // tsvector 是一个值，不是集合；不关掉每次启动都会警告一次。
+            .ConfigureWarnings(warnings => warnings.Ignore(CoreEventId.AccidentalScalarCollection));
 }

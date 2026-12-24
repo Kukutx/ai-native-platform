@@ -76,6 +76,7 @@ internal sealed class WorkflowExecutor(
             return;
         }
 
+        using var span = Telemetry.StartWorkflowRun(tenantId, run.WorkflowId, runId);
         try
         {
             var principal = await owners.ResolveAsync(run.Owner, run.TenantId, cancellationToken).ConfigureAwait(false);
@@ -85,6 +86,11 @@ internal sealed class WorkflowExecutor(
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var outcome = await ExecuteStepAsync(state, run.Steps[index], StepPosition.ForTop(index), cancellationToken).ConfigureAwait(false);
+                if (outcome == StepOutcome.Failed)
+                {
+                    span.Fail(nameof(WorkflowRunStatus.Failed));
+                }
+
                 if (outcome.Kind != OutcomeKind.Completed)
                 {
                     return;
@@ -99,10 +105,12 @@ internal sealed class WorkflowExecutor(
         }
         catch (WorkflowRunException ex)
         {
+            span.Fail(nameof(WorkflowRunStatus.Failed));
             await FailRunAsync(run, ex.Message).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
+            span.Fail(ex.GetType().Name);
             logger.LogError(ex, "Workflow run {RunId} crashed", run.Id);
             await FailRunAsync(run, $"执行出错：{ex.Message}").ConfigureAwait(false);
         }
@@ -876,7 +884,7 @@ internal sealed class WorkflowExecutor(
         }
 
         feed.Publish(RealtimeEntities.WorkflowRun, run.Id, RealtimeChangeKind.Updated);
-        return stopsRun ? StepOutcome.Stopped : new StepOutcome(OutcomeKind.Completed, status, output, error);
+        return stopsRun ? StepOutcome.Failed : new StepOutcome(OutcomeKind.Completed, status, output, error);
     }
 
     private async Task WaitInAsync(
@@ -1100,6 +1108,8 @@ internal sealed class WorkflowExecutor(
         public static readonly StepOutcome Waiting = new(OutcomeKind.Waiting);
 
         public static readonly StepOutcome Stopped = new(OutcomeKind.Stopped);
+
+        public static readonly StepOutcome Failed = new(OutcomeKind.Stopped, WorkflowStepStatus.Failed);
     }
 
     /// <summary>
