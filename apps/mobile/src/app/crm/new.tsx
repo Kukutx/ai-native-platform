@@ -25,6 +25,8 @@ export default function NewCrmRecordScreen() {
   const [amount, setAmount] = useState('');
   const [stageId, setStageId] = useState<string | undefined>();
   const [company, setCompany] = useState(params.companyId ? { id: params.companyId, name: params.companyName || '客户' } : null);
+  const session = useQuery({ queryKey: ['session'], queryFn: ({ signal }) => getApi().auth.session(signal), enabled: kind === 'deal' });
+  const currency = session.data?.tenant.defaultCurrency;
   const stages = useQuery({ queryKey: ['crm', 'stages'], queryFn: ({ signal }) => getApi().crm.stages.list(signal), enabled: kind === 'deal' });
   const create = useMutation({
     mutationFn: async () => {
@@ -46,7 +48,7 @@ export default function NewCrmRecordScreen() {
         contactId: params.contactId || undefined,
         stageId,
         amount: amount.trim() && Number.isFinite(parsed) ? parsed : undefined,
-        currency: 'CNY',
+        currency,
         description: '',
       });
       return { pathname: '/crm/deals/[id]' as const, id: created.id };
@@ -86,7 +88,7 @@ export default function NewCrmRecordScreen() {
         <>
           {params.contactId ? <Muted>联系人：{params.contactName}</Muted> : null}
           <CompanyPicker value={company} onChange={setCompany} />
-          <Field label='预计金额（元）' value={amount} onChangeText={setAmount} keyboardType='decimal-pad' />
+          <Field label={currency ? `预计金额（${currency}）` : '预计金额'} value={amount} onChangeText={setAmount} keyboardType='decimal-pad' />
           <Text style={[styles.label, { color: p.text }]}>阶段</Text>
           <View style={styles.chips}>
             {stages.data

@@ -106,10 +106,11 @@ internal sealed class AgentPromptBuilder(
     public async Task<string> BuildWakeMessageAsync(Agent agent, WakeupRequest? wakeup, WorkItem? focus, bool checkedOut, CancellationToken cancellationToken)
     {
         var sb = new StringBuilder();
-        var timeZone = await db.Tenants.AsNoTracking().Where(t => t.Id == agent.TenantId).Select(t => t.TimeZone)
-            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var space = await db.Tenants.AsNoTracking().Where(t => t.Id == agent.TenantId).Select(t => new { t.TimeZone, t.DefaultCurrency })
+            .FirstAsync(cancellationToken).ConfigureAwait(false);
+        var timeZone = space.TimeZone;
         var now = clock.GetUtcNow();
-        sb.AppendLine(CultureInfo.InvariantCulture, $"现在是 {TimeZones.Describe(now, timeZone)}，你被唤醒了。");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"现在是 {TimeZones.Describe(now, timeZone)}，你被唤醒了。空间的默认货币是 {space.DefaultCurrency}：金额没说货币时就是它，是别的货币就在工具里填明。");
 
         // 逾期、"今天开始"都按空间时区判断，和界面一致。
         var today = TimeZones.DateIn(now, TimeZones.Find(timeZone) ?? TimeZoneInfo.Utc);

@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AiNative.Application.Platform;
 
 /// <summary>
-/// 空间设置变化时推送的实体类型，客户端据此刷新会话（空间名称、时区）。
+/// 空间设置变化时推送的实体类型，客户端据此刷新会话（空间名称、时区、默认货币）。
 /// </summary>
 public static class TenantRealtime
 {
@@ -27,6 +27,7 @@ public sealed class UpdateTenantSettingsCommandValidator : AbstractValidator<Upd
         RuleFor(x => x.Request.Name).NotEmpty().WithMessage("请填写空间名称。").Text(100, "空间名称");
         RuleFor(x => x.Request.TimeZone).NotEmpty().WithMessage("请选择时区。")
             .Must(id => TimeZones.Normalize(id) is not null).WithMessage("无法识别的时区，请使用 IANA 名称，例如 Asia/Shanghai。");
+        RuleFor(x => x.Request.DefaultCurrency).Currency();
     }
 }
 
@@ -39,8 +40,9 @@ internal sealed class TenantSettingsHandler(IAppDbContext db, ITenantContext ten
                       ?? throw new NotFoundException("tenant", tenant.TenantId);
         current.Name = request.Request.Name.Trim();
         current.TimeZone = TimeZones.Normalize(request.Request.TimeZone)!;
+        current.DefaultCurrency = Currencies.Normalize(request.Request.DefaultCurrency) ?? current.DefaultCurrency;
         calendar.Reset();
         changes.Publish(TenantRealtime.Tenant, current.Id, RealtimeChangeKind.Updated);
-        return new TenantSettingsDto(current.Id, current.Name, current.Slug, current.TimeZone);
+        return new TenantSettingsDto(current.Id, current.Name, current.Slug, current.TimeZone, current.DefaultCurrency);
     }
 }

@@ -55,7 +55,7 @@ public sealed class AnalyticsTests(PostgresFixture postgres) : IntegrationTest(p
         // 按 UTC 统计时第一笔落在 9 月 30 日。
         (await QueryAsync(client, "metric=crm.deals_won&from=2026-10-01&to=2026-10-07&timeZone=UTC")).Total.Should().Be(500);
 
-        // 区间里有多种货币时默认取金额最大的；按周统计时第一周从周一算起。
+        // 区间里有多种货币时先取空间的默认货币；按周统计时第一周从周一算起。
         var both = await QueryAsync(client, "metric=crm.deals_won&from=2026-09-28&to=2026-10-04&interval=week");
         both.Currencies.Should().Equal("CNY", "USD");
         both.Points.Should().Equal(new MetricPointDto(new DateOnly(2026, 9, 28), 1500));

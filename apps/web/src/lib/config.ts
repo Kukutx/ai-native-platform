@@ -1,5 +1,5 @@
-/** 产品名：浏览器标签页标题、侧栏和登录页共用。 */
-export const PRODUCT_NAME = 'AI 原生工作台';
+/** 产品名：浏览器标签页标题、侧栏和登录页共用。构建期用 NEXT_PUBLIC_PRODUCT_NAME 换成自己的。 */
+export const PRODUCT_NAME = process.env.NEXT_PUBLIC_PRODUCT_NAME || 'AI 原生工作台';
 
 /**
  * 后端 API 地址。构建期注入：桌面端打包时填后端的完整地址；

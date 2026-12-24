@@ -89,6 +89,7 @@ internal sealed class ErpPurchaseOrderHandlers(
     ITextMatcher text,
     IChangeFeed changes,
     TenantCalendar calendar,
+    TenantCurrency currencies,
     TimeProvider clock) :
     IRequestHandler<ListErpPurchaseOrdersQuery, PagedResult<ErpPurchaseOrderDto>>,
     IRequestHandler<GetErpPurchaseOrderQuery, ErpPurchaseOrderDto>,
@@ -147,6 +148,7 @@ internal sealed class ErpPurchaseOrderHandlers(
         var order = new ErpPurchaseOrder
         {
             Number = await records.NextNumberAsync("PO", cancellationToken).ConfigureAwait(false),
+            Currency = await currencies.ResolveAsync(request.Request.Currency, cancellationToken).ConfigureAwait(false),
             CreatedBy = tenant.Actor,
         };
         await ApplyAsync(order, request.Request, cancellationToken).ConfigureAwait(false);
@@ -353,7 +355,7 @@ internal sealed class ErpPurchaseOrderHandlers(
         }
 
         var warehouse = await records.ResolveWarehouseAsync(r.WarehouseId, cancellationToken).ConfigureAwait(false);
-        order.Currency = r.Currency.Trim().ToUpperInvariant();
+        order.Currency = Currencies.Normalize(r.Currency) ?? order.Currency;
         var (lines, _) = await records.BuildLinesAsync(r.Lines, order.Currency, p => p.Cost, cancellationToken).ConfigureAwait(false);
         order.SupplierId = r.SupplierId;
         order.WarehouseId = warehouse.Id;

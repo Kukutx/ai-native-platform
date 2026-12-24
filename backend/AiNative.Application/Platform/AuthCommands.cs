@@ -110,7 +110,7 @@ internal sealed class AuthHandlers(
         }
 
         var user = new User { Email = email, DisplayName = r.DisplayName.Trim(), PasswordHash = passwords.Hash(r.Password), LastLoginAt = clock.GetUtcNow() };
-        var tenant = new Tenant { Name = r.TenantName.Trim(), Slug = Slugify(r.TenantName), TimeZone = TimeZones.Normalize(r.TimeZone) ?? TimeZones.Utc };
+        var tenant = new Tenant { Name = r.TenantName.Trim(), Slug = Slugify(r.TenantName), TimeZone = TimeZones.Normalize(r.TimeZone) ?? TimeZones.Utc, DefaultCurrency = Currencies.Normalize(registration.Value.DefaultCurrency)! };
         var root = new Organization { TenantId = tenant.Id, Name = tenant.Name };
         root.PlaceUnder(null);
 
@@ -159,7 +159,7 @@ internal sealed class AuthHandlers(
         }
 
         var token = tokens.Issue(user.Id, tenant.Id, membership.Id, user.TokenVersion);
-        var summary = new TenantSummaryDto(tenant.Id, tenant.Name, tenant.Slug, true, tenant.TimeZone);
+        var summary = new TenantSummaryDto(tenant.Id, tenant.Name, tenant.Slug, true, tenant.TimeZone, tenant.DefaultCurrency);
         var defaults = modules.ResolveEnabled(new Dictionary<string, bool>());
         List<string> enabled = [.. modules.Modules.Where(m => defaults.Contains(m.Key)).Select(m => m.Key)];
         var session = new SessionDto(
@@ -273,7 +273,7 @@ internal sealed class AuthHandlers(
             .ToDictionaryAsync(t => t.Id, cancellationToken).ConfigureAwait(false);
         var summaries = memberships
             .Where(m => tenants.ContainsKey(m.TenantId))
-            .Select(m => new TenantSummaryDto(m.TenantId, tenants[m.TenantId].Name, tenants[m.TenantId].Slug, m.IsOwner, tenants[m.TenantId].TimeZone))
+            .Select(m => new TenantSummaryDto(m.TenantId, tenants[m.TenantId].Name, tenants[m.TenantId].Slug, m.IsOwner, tenants[m.TenantId].TimeZone, tenants[m.TenantId].DefaultCurrency))
             .OrderBy(t => t.Name, StringComparer.Ordinal)
             .ToList();
 

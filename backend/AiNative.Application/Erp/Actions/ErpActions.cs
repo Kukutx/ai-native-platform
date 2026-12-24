@@ -187,7 +187,7 @@ public sealed class CreateErpSalesOrderInput
     [Description("发货仓库名称；省略为默认仓库")]
     public string? Warehouse { get; init; }
 
-    [Description("货币，例如 CNY；省略时跟随商机，没有商机为 CNY")]
+    [Description("货币代码，例如 CNY；省略时跟随商机，没有商机为空间的默认货币，单价是别的货币时必须填")]
     public string? Currency { get; init; }
 
     [Description("备注：交货要求、付款条件等")]
@@ -413,8 +413,8 @@ public sealed class CreateErpPurchaseOrderInput
     [Description("收货仓库名称；省略为默认仓库")]
     public string? Warehouse { get; init; }
 
-    [Description("货币，默认 CNY")]
-    public string Currency { get; init; } = "CNY";
+    [Description("货币代码，例如 CNY；只有就是空间的默认货币时才省略")]
+    public string? Currency { get; init; }
 
     [Description("预计到货日期，例如 2026-11-01")]
     public DateOnly? ExpectedDate { get; init; }
@@ -607,8 +607,8 @@ public sealed class CreateErpProductInput
     [Description("参考采购价")]
     public decimal? Cost { get; init; }
 
-    [Description("价格的货币，默认 CNY")]
-    public string Currency { get; init; } = "CNY";
+    [Description("价格的货币代码，例如 CNY；只有就是空间的默认货币时才省略")]
+    public string? Currency { get; init; }
 
     [Description("是否管理库存；服务类产品设为 false，下单不占库存。默认 true")]
     public bool TrackInventory { get; init; } = true;

@@ -219,7 +219,10 @@ public sealed record SaveErpProductRequest
 
     public decimal? Cost { get; init; }
 
-    public string Currency { get; init; } = "CNY";
+    /// <summary>
+    /// 货币；新建时留空为空间的默认货币，修改时留空表示不变。
+    /// </summary>
+    public string? Currency { get; init; }
 
     public bool TrackInventory { get; init; } = true;
 
@@ -314,7 +317,7 @@ public sealed record SaveErpSalesOrderRequest
     public Guid? WarehouseId { get; init; }
 
     /// <summary>
-    /// 货币；留空时跟随商机，没有商机为 CNY。
+    /// 货币；新建时留空跟随商机，没有商机为空间的默认货币；修改时留空表示不变。
     /// </summary>
     public string? Currency { get; init; }
 
@@ -341,7 +344,10 @@ public sealed record SaveErpPurchaseOrderRequest
     /// </summary>
     public Guid? WarehouseId { get; init; }
 
-    public string Currency { get; init; } = "CNY";
+    /// <summary>
+    /// 货币；新建时留空为空间的默认货币，修改时留空表示不变。
+    /// </summary>
+    public string? Currency { get; init; }
 
     public DateOnly? OrderDate { get; init; }
 

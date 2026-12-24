@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ErpPurchaseOrderDto } from '@ainative/api-client';
 import { CurrencySelect } from '@/components/app/currency-select';
 import { EditConflictAlert, isEditConflict, ReloadableForm, useEditVersion } from '@/components/app/edit-conflict';
+import { useSession } from '@/components/app/session-provider';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -53,6 +54,7 @@ function PurchaseOrderForm({
   onClose: () => void;
   onSaved?: (order: ErpPurchaseOrderDto) => void;
 }) {
+  const { session } = useSession();
   const queryClient = useQueryClient();
   const edit = useEditVersion(order, () => {
     const id = order!.id;
@@ -60,7 +62,7 @@ function PurchaseOrderForm({
   });
   const [supplier, setSupplier] = useState<PickedRecord | null>(order?.supplierId ? { id: order.supplierId, name: order.supplierName ?? '供应商' } : null);
   const [warehouseId, setWarehouseId] = useState(order?.warehouseId);
-  const [currency, setCurrency] = useState(order?.currency ?? 'CNY');
+  const [currency, setCurrency] = useState(order?.currency ?? session?.tenant.defaultCurrency ?? '');
   const [orderDate, setOrderDate] = useState(order?.orderDate ?? today());
   const [expectedDate, setExpectedDate] = useState(order?.expectedDate ?? '');
   const [note, setNote] = useState(order?.note ?? '');

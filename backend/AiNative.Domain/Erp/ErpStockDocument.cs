@@ -45,7 +45,7 @@ public sealed class ErpStockDocumentLine
     /// <summary>
     /// 成本的货币（当时产品的货币）。与单据货币相同的行才计入毛利。
     /// </summary>
-    public string CostCurrency { get; set; } = "CNY";
+    public required string CostCurrency { get; set; }
 }
 
 /// <summary>
@@ -69,7 +69,7 @@ public sealed class ErpStockDocument : TenantEntity
     /// <summary>
     /// 订单货币。
     /// </summary>
-    public string Currency { get; set; } = "CNY";
+    public required string Currency { get; set; }
 
     /// <summary>
     /// 本单金额（订单货币）：发货、收货为本次的货款，退货为退款。

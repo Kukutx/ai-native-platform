@@ -18,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224140443_BusinessObjects";
+    public override string LastMigrationId => "20261224142257_TenantDefaultCurrency";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3266,6 +3266,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<string>("DefaultCurrency")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(3)
+                    .HasColumnType("character(3)")
+                    .HasDefaultValue("CNY")
+                    .HasColumnName("default_currency")
+                    .IsFixedLength();
 
                 b.Property<string>("Name")
                     .IsRequired()

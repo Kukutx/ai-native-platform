@@ -84,7 +84,7 @@ function SalesOrderForm({
     order ? (order.contactId ? { id: order.contactId, name: order.contactName ?? '联系人' } : null) : (defaults?.contact ?? null),
   );
   const [warehouseId, setWarehouseId] = useState(order?.warehouseId);
-  const [currency, setCurrency] = useState(order?.currency ?? defaults?.deal?.currency ?? 'CNY');
+  const [currency, setCurrency] = useState(order?.currency ?? defaults?.deal?.currency ?? session?.tenant.defaultCurrency ?? '');
   const [orderDate, setOrderDate] = useState(order?.orderDate ?? today());
   const [note, setNote] = useState(order?.note ?? '');
   const [owner, setOwner] = useState(order ? ownerUserId(order.owner) : session?.user.id);

@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IActionInvoker, ActionInvoker>();
         services.AddScoped<IChangeFeed, ChangeFeed>();
         services.AddScoped<TenantCalendar>();
+        services.AddScoped<TenantCurrency>();
 
         services.AddScoped<WorkItemWorkflow>();
         services.AddScoped<WorkItemDependencyRules>();

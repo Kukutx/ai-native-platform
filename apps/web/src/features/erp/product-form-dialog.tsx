@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ErpProductDto } from '@ainative/api-client';
 import { CurrencySelect } from '@/components/app/currency-select';
 import { EditConflictAlert, isEditConflict, ReloadableForm, useEditVersion } from '@/components/app/edit-conflict';
+import { useSession } from '@/components/app/session-provider';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -51,6 +52,7 @@ function ProductForm({
   onClose: () => void;
   onSaved?: (product: ErpProductDto) => void;
 }) {
+  const { session } = useSession();
   const queryClient = useQueryClient();
   const edit = useEditVersion(product, async () => {
     const id = product!.id;
@@ -68,7 +70,7 @@ function ProductForm({
     cost: product?.cost?.toString() ?? '',
     reorderPoint: product?.reorderPoint?.toString() ?? '',
   });
-  const [currency, setCurrency] = useState(product?.currency ?? 'CNY');
+  const [currency, setCurrency] = useState(product?.currency ?? session?.tenant.defaultCurrency ?? '');
   const [trackInventory, setTrackInventory] = useState(product?.trackInventory ?? true);
   const [isActive, setIsActive] = useState(product?.isActive ?? true);
   const save = useMutation({

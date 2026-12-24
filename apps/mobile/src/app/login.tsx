@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation } from '@tanstack/react-query';
+import Constants from 'expo-constants';
 import { Button, Field, Muted } from '@/components/ui';
 import { getApi } from '@/lib/api';
 import { auth, useAuth } from '@/lib/auth';
@@ -38,7 +39,7 @@ export default function LoginScreen() {
     <SafeAreaView style={[styles.flex, { backgroundColor: p.background }]}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps='handled'>
-          <Text style={[styles.brand, { color: p.text }]}>✦ AI 原生工作台</Text>
+          <Text style={[styles.brand, { color: p.text }]}>✦ {Constants.expoConfig?.name}</Text>
           <Text style={[styles.title, { color: p.text }]}>{mode === 'login' ? '欢迎回来' : '创建工作空间'}</Text>
           <Muted>{mode === 'login' ? '登录后进入你的工作空间。' : '注册后会自动创建空间，并配好一位 AI 首席助理。'}</Muted>
           <View style={styles.form}>

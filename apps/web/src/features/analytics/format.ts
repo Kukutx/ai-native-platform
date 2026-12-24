@@ -50,7 +50,7 @@ export function formatMetric(value: number | null | undefined, unit: MetricUnit,
 
   switch (unit) {
     case 'amount':
-      return formatAmount(value, currency ?? 'CNY', compact);
+      return currency ? formatAmount(value, currency, compact) : value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
     case 'percent':
       return `${value.toLocaleString('zh-CN', { maximumFractionDigits: 1 })}%`;
     case 'usd':

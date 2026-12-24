@@ -85,7 +85,7 @@ function DealForm({
   );
   const [stageId, setStageId] = useState(defaults?.stageId);
   const [amount, setAmount] = useState(deal?.amount?.toString() ?? '');
-  const [currency, setCurrency] = useState(deal?.currency ?? 'CNY');
+  const [currency, setCurrency] = useState(deal?.currency ?? session?.tenant.defaultCurrency ?? '');
   const [expectedCloseDate, setExpectedCloseDate] = useState(deal?.expectedCloseDate ?? '');
   const [description, setDescription] = useState(deal?.description ?? '');
   const [owner, setOwner] = useState(deal ? ownerUserId(deal.owner) : session?.user.id);

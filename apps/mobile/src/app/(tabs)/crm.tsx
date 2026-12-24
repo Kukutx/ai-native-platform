@@ -137,11 +137,11 @@ function CrmScreen() {
                     <View style={styles.summary}>
                       <View style={styles.summaryItem}>
                         <Muted>进行中</Muted>
-                        <Text style={[styles.amount, { color: p.text }]}>{formatTotals(pipeline.data.openTotals)}</Text>
+                        <Text style={[styles.amount, { color: p.text }]}>{formatTotals(pipeline.data.openTotals, session.data?.tenant.defaultCurrency ?? '')}</Text>
                       </View>
                       <View style={styles.summaryItem}>
                         <Muted>本月赢单</Muted>
-                        <Text style={[styles.amount, { color: p.text }]}>{formatTotals(pipeline.data.wonThisMonth)}</Text>
+                        <Text style={[styles.amount, { color: p.text }]}>{formatTotals(pipeline.data.wonThisMonth, session.data?.tenant.defaultCurrency ?? '')}</Text>
                       </View>
                     </View>
                   </Card>

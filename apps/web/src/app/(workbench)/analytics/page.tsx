@@ -7,6 +7,7 @@ import type { AnalyticsOverviewDto, AnalyticsRange, MetricDefinitionDto } from '
 import { PageHeader } from '@/components/app/page-header';
 import { ErrorState } from '@/components/app/query-state';
 import { StatusBadge } from '@/components/app/status-badge';
+import { useSession } from '@/components/app/session-provider';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -97,6 +98,7 @@ function TrendCard({ metric, range }: { metric: MetricDefinitionDto; range: Anal
 }
 
 function Sections({ overview }: { overview: AnalyticsOverviewDto }) {
+  const { session } = useSession();
   return (
     <div className='grid gap-4 xl:grid-cols-2'>
       {overview.pipeline ? (
@@ -115,7 +117,7 @@ function Sections({ overview }: { overview: AnalyticsOverviewDto }) {
                       <span className='text-muted-foreground ml-2 text-xs'>{stage.probability}%</span>
                     </span>
                     <span className='text-muted-foreground text-xs tabular-nums'>
-                      {stage.deals} 个 · {formatTotals(stage.amounts, true)}
+                      {stage.deals} 个 · {formatTotals(stage.amounts, session?.tenant.defaultCurrency ?? '', true)}
                     </span>
                   </div>
                   <div className='bg-muted h-2 overflow-hidden rounded-full'>

@@ -231,7 +231,7 @@ export function formatQuantity(value: number | null | undefined, unit?: string) 
  * 金额按货币格式化；compact 用于看板等空间紧张的地方（例如 ¥12万）。
  * 不到一万时紧凑写法没有千位分隔（¥8000），与别处的 ¥8,000 不一致，所以照常显示。
  */
-export function formatAmount(amount: number | null | undefined, currency = 'CNY', compact = false) {
+export function formatAmount(amount: number | null | undefined, currency: string, compact = false) {
   if (amount === null || amount === undefined) {
     return '—';
   }
@@ -250,9 +250,9 @@ export function formatAmount(amount: number | null | undefined, currency = 'CNY'
   }
 }
 
-/** 多币种合计：每种货币一段，用「 + 」连接。 */
-export function formatTotals(totals: { amount: number; currency: string }[] | undefined, compact = false) {
-  return totals?.length ? totals.map((t) => formatAmount(t.amount, t.currency, compact)).join(' + ') : formatAmount(0, 'CNY', compact);
+/** 多币种合计：每种货币一段，用「 + 」连接；还没有金额时按 fallback（空间的默认货币）显示 0。 */
+export function formatTotals(totals: { amount: number; currency: string }[] | undefined, fallback: string, compact = false) {
+  return totals?.length ? totals.map((t) => formatAmount(t.amount, t.currency, compact)).join(' + ') : formatAmount(0, fallback, compact);
 }
 
 /** 只有日期的值（yyyy-MM-dd），按本地日期显示，不做时区换算。 */

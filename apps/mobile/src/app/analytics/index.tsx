@@ -16,6 +16,7 @@ export default function AnalyticsScreen() {
   const p = usePalette();
   const [range, setRange] = useState<AnalyticsRange>('this_month');
   const comparison = analyticsRanges.find((r) => r.value === range)?.comparison ?? '较上期';
+  const session = useQuery({ queryKey: ['session'], queryFn: ({ signal }) => getApi().auth.session(signal) });
   const overview = useQuery({
     queryKey: ['analytics', 'data', 'overview', range],
     queryFn: ({ signal }) => getApi().analytics.overview(undefined, undefined, range, undefined, signal),
@@ -73,7 +74,7 @@ export default function AnalyticsScreen() {
                     <View style={styles.rowTop}>
                       <Text style={{ color: p.text, flex: 1 }}>{stage.name}</Text>
                       <Muted>
-                        {stage.deals} 个 · {formatTotals(stage.amounts)}
+                        {stage.deals} 个 · {formatTotals(stage.amounts, session.data?.tenant.defaultCurrency ?? '')}
                       </Muted>
                     </View>
                     <ProgressBar percent={(stage.deals / max) * 100} />

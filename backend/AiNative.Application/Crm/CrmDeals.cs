@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using AiNative.Application.Abstractions;
 using AiNative.Application.Access;
 using AiNative.Application.Agents;
@@ -42,20 +41,16 @@ public sealed record MoveCrmDealCommand(Guid Id, Guid StageId, string? Note = nu
 [RequireFeature(CrmFeatures.Manage)]
 public sealed record DeleteCrmDealCommand(Guid Id) : ICommand<Unit>;
 
-public sealed partial class SaveCrmDealRequestValidator : AbstractValidator<SaveCrmDealRequest>
+public sealed class SaveCrmDealRequestValidator : AbstractValidator<SaveCrmDealRequest>
 {
     public SaveCrmDealRequestValidator()
     {
         RuleFor(x => x.Title).NotEmpty().WithMessage("请填写商机名称。").Text(200, "商机名称").OverridePropertyName("title");
-        RuleFor(x => x.Currency).Must(c => CurrencyPattern().IsMatch(c.Trim().ToUpperInvariant()))
-            .WithMessage("货币请填写 3 位字母代码，例如 CNY、USD。").OverridePropertyName("currency");
+        RuleFor(x => x.Currency).Currency().OverridePropertyName("currency");
         RuleFor(x => x.Amount).GreaterThanOrEqualTo(0).LessThan(10_000_000_000_000_000m).When(x => x.Amount.HasValue)
             .WithMessage("金额必须是不小于 0 的数字。").OverridePropertyName("amount");
         RuleFor(x => x.Description).Text(10_000, "描述").OverridePropertyName("description");
     }
-
-    [GeneratedRegex("^[A-Z]{3}$")]
-    private static partial Regex CurrencyPattern();
 }
 
 public sealed class CreateCrmDealCommandValidator : AbstractValidator<CreateCrmDealCommand>
@@ -80,6 +75,7 @@ internal sealed class CrmDealHandlers(
     CrmCustomFields customFields,
     ITextMatcher text,
     IChangeFeed changes,
+    TenantCurrency currencies,
     TimeProvider clock) :
     IRequestHandler<ListCrmDealsQuery, PagedResult<CrmDealDto>>,
     IRequestHandler<GetCrmDealQuery, CrmDealDetailDto>,
@@ -207,6 +203,7 @@ internal sealed class CrmDealHandlers(
         var deal = new CrmDeal
         {
             Title = r.Title.Trim(),
+            Currency = await currencies.ResolveAsync(r.Currency, cancellationToken).ConfigureAwait(false),
             CreatedBy = tenant.Actor,
             OwnerUserId = owner,
             CustomFields = await customFields.ForCreateAsync(CrmRecordType.Deal, r.CustomFields, cancellationToken).ConfigureAwait(false),
@@ -347,7 +344,7 @@ internal sealed class CrmDealHandlers(
         deal.CompanyId = companyId;
         deal.ContactId = r.ContactId;
         deal.Amount = r.Amount;
-        deal.Currency = r.Currency.Trim().ToUpperInvariant();
+        deal.Currency = Currencies.Normalize(r.Currency) ?? deal.Currency;
         deal.ExpectedCloseDate = r.ExpectedCloseDate;
         deal.Description = r.Description.Trim();
     }

@@ -12,6 +12,7 @@ using AiNative.Application.Governance;
 using AiNative.Application.Integrations;
 using AiNative.Application.Knowledge;
 using AiNative.Application.Platform;
+using AiNative.Application.Tenancy;
 using AiNative.Application.Work;
 using AiNative.Application.Workflows;
 using AiNative.Infrastructure.Access;
@@ -119,7 +120,9 @@ public static class DependencyInjection
             .BindConfiguration(AuthOptions.SectionName)
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<AuthOptions>, AuthOptionsValidator>();
-        services.AddOptions<RegistrationOptions>().BindConfiguration(RegistrationOptions.SectionName);
+        services.AddOptions<RegistrationOptions>().BindConfiguration(RegistrationOptions.SectionName)
+            .Validate(o => Currencies.Normalize(o.DefaultCurrency) is not null, $"{RegistrationOptions.SectionName}:{nameof(RegistrationOptions.DefaultCurrency)} 要填 3 位字母的货币代码，例如 CNY、EUR。")
+            .ValidateOnStart();
         services.AddOptions<LoginThrottleOptions>().BindConfiguration(LoginThrottleOptions.SectionName);
         services.AddSingleton<TokenService>();
         services.AddSingleton<ITokenService>(sp => sp.GetRequiredService<TokenService>());

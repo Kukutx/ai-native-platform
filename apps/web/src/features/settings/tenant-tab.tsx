@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { TenantSummaryDto } from '@ainative/api-client';
+import { CurrencySelect } from '@/components/app/currency-select';
 import { useSession } from '@/components/app/session-provider';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,7 +21,7 @@ export function TenantTab() {
   }
 
   // 空间信息被别人改过（实时通道刷新了会话）时，表单跟着重置。
-  return <TenantForm key={`${session.tenant.id}:${session.tenant.name}:${session.tenant.timeZone}`} tenant={session.tenant} />;
+  return <TenantForm key={`${session.tenant.id}:${session.tenant.name}:${session.tenant.timeZone}:${session.tenant.defaultCurrency}`} tenant={session.tenant} />;
 }
 
 function TenantForm({ tenant }: { tenant: TenantSummaryDto }) {
@@ -29,6 +30,7 @@ function TenantForm({ tenant }: { tenant: TenantSummaryDto }) {
   const manage = can('platform.settings.manage');
   const [name, setName] = useState(tenant.name);
   const [timeZone, setTimeZone] = useState(tenant.timeZone);
+  const [currency, setCurrency] = useState(tenant.defaultCurrency);
   const zones = useMemo(() => {
     try {
       return Intl.supportedValuesOf('timeZone');
@@ -38,14 +40,14 @@ function TenantForm({ tenant }: { tenant: TenantSummaryDto }) {
   }, []);
   const local = localTimeZone();
   const save = useMutation({
-    mutationFn: () => api.tenant.updateSettings({ name: name.trim(), timeZone: timeZone.trim() }),
+    mutationFn: () => api.tenant.updateSettings({ name: name.trim(), timeZone: timeZone.trim(), defaultCurrency: currency }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.session });
       await queryClient.invalidateQueries({ queryKey: ['analytics'] });
       toast.success('空间设置已保存');
     },
   });
-  const changed = name.trim() !== tenant.name || timeZone.trim() !== tenant.timeZone;
+  const changed = name.trim() !== tenant.name || timeZone.trim() !== tenant.timeZone || currency !== tenant.defaultCurrency;
 
   return (
     <Card className='max-w-2xl'>
@@ -93,6 +95,11 @@ function TenantForm({ tenant }: { tenant: TenantSummaryDto }) {
             </datalist>
             <LocalTime timeZone={timeZone} />
           </div>
+          <div className='grid gap-2'>
+            <Label htmlFor='tenant-currency'>默认货币</Label>
+            <CurrencySelect id='tenant-currency' value={currency} onChange={setCurrency} disabled={!manage} />
+            <p className='text-muted-foreground text-xs'>新建商机、产品和订单时默认使用，经营分析也优先看它；已有的记录不变，金额不会换算。</p>
+          </div>
           {manage ? (
             <div>
               <Button type='submit' disabled={!changed || save.isPending || !name.trim() || !timeZone.trim()}>
@@ -100,7 +107,7 @@ function TenantForm({ tenant }: { tenant: TenantSummaryDto }) {
               </Button>
             </div>
           ) : (
-            <p className='text-muted-foreground text-xs'>只有拥有「修改空间名称与时区」权限的成员可以修改。</p>
+            <p className='text-muted-foreground text-xs'>只有拥有「修改空间设置」权限的成员可以修改。</p>
           )}
         </form>
       </CardContent>

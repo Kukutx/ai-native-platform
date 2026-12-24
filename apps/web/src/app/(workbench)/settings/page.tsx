@@ -39,7 +39,7 @@ function Settings() {
 
   return (
     <div className='space-y-6 p-6'>
-      <PageHeader title='设置' description={`管理空间「${session?.tenant.name ?? ''}」的名称与时区、成员、角色权限、模块、用量和 API 密钥。`} />
+      <PageHeader title='设置' description={`管理空间「${session?.tenant.name ?? ''}」的名称、时区、货币、成员、角色权限、模块、用量和 API 密钥。`} />
       <Tabs value={active} onValueChange={(tab) => router.replace(`${pathname}?tab=${tab}`, { scroll: false })}>
         {/* 标签较多，窄屏上横向滚动而不是挤压或换行。 */}
         <TabsList className='max-w-full justify-start overflow-x-auto'>

@@ -22,7 +22,8 @@ import { queryKeys } from '@/lib/query-keys';
 const LIST_SIZE = 8;
 
 export default function ErpOverviewPage() {
-  const { can } = useSession();
+  const { can, session } = useSession();
+  const currency = session?.tenant.defaultCurrency ?? '';
   const router = useRouter();
   const [creating, setCreating] = useState<'sales' | 'purchase' | null>(null);
   const summary = useQuery({ queryKey: queryKeys.erpSummary, queryFn: ({ signal }) => api.erp.summary.get(signal) });
@@ -64,16 +65,16 @@ export default function ErpOverviewPage() {
       <ErpNav />
       {summary.data ? (
         <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-          <StatCard label='本月发货' hint='扣除客户退货' value={formatTotals(summary.data.shippedThisMonth)} />
-          <StatCard label='本月毛利' hint='发货金额减去按移动加权平均计的成本；产品货币与订单不同的明细不计入' value={formatTotals(summary.data.grossProfitThisMonth)} />
+          <StatCard label='本月发货' hint='扣除客户退货' value={formatTotals(summary.data.shippedThisMonth, currency)} />
+          <StatCard label='本月毛利' hint='发货金额减去按移动加权平均计的成本；产品货币与订单不同的明细不计入' value={formatTotals(summary.data.grossProfitThisMonth, currency)} />
           <StatCard
             label='待发货'
             hint='已确认和部分发货的订单，金额为还没发的部分'
             value={`${summary.data.toShipSalesOrders} 单`}
-            detail={summary.data.toShipSalesOrders ? formatTotals(summary.data.toShipTotals) : undefined}
+            detail={summary.data.toShipSalesOrders ? formatTotals(summary.data.toShipTotals, currency) : undefined}
           />
-          <StatCard label='本月采购入库' hint='扣除退给供应商的' value={formatTotals(summary.data.receivedThisMonth)} detail={`${summary.data.openPurchaseOrders} 张采购单待收货`} />
-          <StatCard label='库存金额' hint='全部仓库的现有数量 × 平均成本' value={formatTotals(summary.data.stockValue)} />
+          <StatCard label='本月采购入库' hint='扣除退给供应商的' value={formatTotals(summary.data.receivedThisMonth, currency)} detail={`${summary.data.openPurchaseOrders} 张采购单待收货`} />
+          <StatCard label='库存金额' hint='全部仓库的现有数量 × 平均成本' value={formatTotals(summary.data.stockValue, currency)} />
           <StatCard
             label='库存预警'
             hint='可用数量不高于补货提醒线的在售产品'

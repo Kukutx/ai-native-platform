@@ -111,4 +111,44 @@ public sealed class StartupMigrationTests(PostgresFixture postgres)
             await postgres.DropDatabaseAsync(connectionString);
         }
     }
+
+    /// <summary>
+    /// 升级到有默认货币的版本：空间按自己用得最多的货币来，没有金额的是 CNY，RMB 换成标准代码。
+    /// </summary>
+    [Fact]
+    public async Task Upgrading_an_existing_space_takes_the_currency_it_uses_most()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var connectionString = await postgres.CreateDatabaseAsync();
+        try
+        {
+            var options = new DbContextOptionsBuilder<AppDbContext>();
+            PersistenceSetup.Configure(options, connectionString);
+            await using var db = new AppDbContext(options.Options, new TenantContext(), TimeProvider.System);
+            var migrations = db.Database.GetMigrations().ToList();
+            await db.Database.MigrateAsync(migrations[migrations.FindIndex(m => m.EndsWith("_TenantDefaultCurrency", StringComparison.Ordinal)) - 1], ct);
+
+            foreach (var (slug, currencies) in new (string, string[])[] { ("euro", ["EUR", "EUR", "CNY"]), ("tie", ["EUR", "CNY"]), ("rmb", ["RMB", "RMB", "USD"]), ("empty", []) })
+            {
+                var tenantId = Guid.NewGuid();
+                await db.Database.ExecuteSqlAsync($"""
+                    INSERT INTO tenants (id, name, slug, work_item_sequence, created_at, updated_at) VALUES ({tenantId}, {slug}, {slug}, 0, now(), now());
+                    INSERT INTO erp_products (id, tenant_id, sku, name, unit, category, description, price, currency, track_inventory, is_active, created_by_kind, created_at, updated_at)
+                    SELECT gen_random_uuid(), {tenantId}, 'P' || n, '产品', '件', '', '', 10, c, true, true, 'System', now(), now() FROM unnest({currencies}) WITH ORDINALITY AS u(c, n);
+                    INSERT INTO erp_products (id, tenant_id, sku, name, unit, category, description, currency, track_inventory, is_active, created_by_kind, created_at, updated_at)
+                    SELECT gen_random_uuid(), {tenantId}, 'N' || n, '没有价格', '件', '', '', 'GBP', true, true, 'System', now(), now() FROM generate_series(1, 5) n;
+                    """, ct);
+            }
+
+            await db.Database.MigrateAsync(cancellationToken: ct);
+
+            (await db.Tenants.AsNoTracking().ToDictionaryAsync(t => t.Slug, t => t.DefaultCurrency, ct)).Should().BeEquivalentTo(
+                new Dictionary<string, string> { ["euro"] = "EUR", ["tie"] = "CNY", ["rmb"] = "CNY", ["empty"] = "CNY" });
+            (await db.ErpProducts.IgnoreQueryFilters().AsNoTracking().Select(x => x.Currency).Distinct().ToListAsync(ct)).Should().BeEquivalentTo(["EUR", "CNY", "USD", "GBP"]);
+        }
+        finally
+        {
+            await postgres.DropDatabaseAsync(connectionString);
+        }
+    }
 }
