@@ -30,7 +30,7 @@
 | 接口契约 | OpenAPI（NSwag）→ 生成 TypeScript 客户端 `@ainative/api-client`，三端共用 |
 | Web | Next.js 16、React 19、Tailwind CSS 4、shadcn/ui（Radix）、TanStack Query |
 | 桌面 | Tauri 2（Rust），内嵌 Web 的静态导出 |
-| 移动 | Expo SDK 57、Expo Router、React Native |
+| 移动 | Expo SDK 58、Expo Router、React Native |
 | 工程 | pnpm 12 workspace + Turborepo，xUnit v3 + Testcontainers |
 
 ## 快速开始

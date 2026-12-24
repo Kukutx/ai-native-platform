@@ -185,11 +185,11 @@ public sealed class ClusterTests(PostgresFixture postgres) : IntegrationTest(pos
         var resumable = await InsertWorkflowRunAsync(auth, workflow, lost, interruptions: 1);
         var exhausted = await InsertWorkflowRunAsync(auth, workflow, lost, interruptions: WorkflowRunRecovery.MaxInterruptions - 1);
 
-        var resumed = await EventuallyAsync(() => WorkflowRunAsync(resumable), r => r.Status == WorkflowRunStatus.Succeeded);
+        // 先记为成功，再单独一步清零中断次数，要等到两步都完成。
+        var resumed = await EventuallyAsync(() => WorkflowRunAsync(resumable), r => r is { Status: WorkflowRunStatus.Succeeded, InterruptionCount: 0 });
         var failed = await EventuallyAsync(() => WorkflowRunAsync(exhausted), r => r.Status == WorkflowRunStatus.Failed);
 
         resumed.ExecutorId.Should().Be(Node(Factory).InstanceId);
-        resumed.InterruptionCount.Should().Be(0);
         failed.InterruptionCount.Should().Be(WorkflowRunRecovery.MaxInterruptions);
         failed.Error.Should().Contain("多次意外中断");
         (await GetAsync<PagedResult<WorkItemDto>>(client, "/api/work-items")).Items.Should().ContainSingle(t => t.Title == "接手后完成");
