@@ -175,14 +175,22 @@ internal sealed class ActionInvoker(
         }
 
         using var span = Telemetry.StartAction(action.Key);
-        var result = await InvokeAsync(action, input, options, cancellationToken).ConfigureAwait(false);
-        span?.SetTag("ainative.action.status", result.Status.ToString());
-        if (result.Status is not (ActionInvocationStatus.Succeeded or ActionInvocationStatus.PendingApproval or ActionInvocationStatus.NeedsConfirmation))
+        try
         {
-            span.Fail(result.Status.ToString());
-        }
+            var result = await InvokeAsync(action, input, options, cancellationToken).ConfigureAwait(false);
+            span?.SetTag("ainative.action.status", result.Status.ToString());
+            if (result.Status is not (ActionInvocationStatus.Succeeded or ActionInvocationStatus.PendingApproval or ActionInvocationStatus.NeedsConfirmation))
+            {
+                span.Fail(result.Status.ToString());
+            }
 
-        return result;
+            return result;
+        }
+        catch (Exception ex)
+        {
+            span.Fail(ex.GetType().Name);
+            throw;
+        }
     }
 
     private async Task<ActionInvocationResult> InvokeAsync(IPlatformAction action, JsonElement input, ActionInvocationOptions options, CancellationToken cancellationToken)

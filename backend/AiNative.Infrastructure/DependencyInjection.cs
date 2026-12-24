@@ -42,7 +42,8 @@ public static class DependencyInjection
     /// <summary>
     /// 读取数据库连接字符串。没有显式配置 GSS Encryption Mode 时关闭 GSS 加密协商：
     /// Linux 容器镜像不带 Kerberos 库，Npgsql 默认的协商会在每次建连时打印「无法加载 libgssapi_krb5」的错误。
-    /// 确实要用 GSS 加密的部署在连接字符串里写明即可。
+    /// 确实要用 GSS 加密的部署在连接字符串里写明即可。没有写应用名时补上：数据库那边看得出是谁的连接，
+    /// Npgsql 的指标也用它当连接池的名字，否则会把主机、库名和用户名当名字导出去。
     /// </summary>
     public static string GetPlatformConnectionString(this IConfiguration configuration)
     {
@@ -52,13 +53,19 @@ public static class DependencyInjection
             throw new InvalidOperationException($"缺少数据库连接字符串 ConnectionStrings:{ConnectionStringName}（环境变量 ConnectionStrings__{ConnectionStringName}）。");
         }
 
+        var settings = new NpgsqlConnectionStringBuilder(connectionString);
         var keys = new DbConnectionStringBuilder { ConnectionString = connectionString }.Keys.Cast<string>();
-        if (keys.Any(key => key.Replace(" ", string.Empty, StringComparison.Ordinal).Equals("GssEncryptionMode", StringComparison.OrdinalIgnoreCase)))
+        if (!keys.Any(key => key.Replace(" ", string.Empty, StringComparison.Ordinal).Equals("GssEncryptionMode", StringComparison.OrdinalIgnoreCase)))
         {
-            return connectionString;
+            settings.GssEncryptionMode = GssEncryptionMode.Disable;
         }
 
-        return new NpgsqlConnectionStringBuilder(connectionString) { GssEncryptionMode = GssEncryptionMode.Disable }.ConnectionString;
+        if (string.IsNullOrWhiteSpace(settings.ApplicationName))
+        {
+            settings.ApplicationName = "ainative";
+        }
+
+        return settings.ConnectionString;
     }
 
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)

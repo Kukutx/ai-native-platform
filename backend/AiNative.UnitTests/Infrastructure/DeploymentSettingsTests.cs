@@ -34,11 +34,14 @@ public sealed class DeploymentSettingsTests
     }
 
     [Fact]
-    public void Connection_string_disables_gss_encryption_unless_configured()
+    public void Connection_string_disables_gss_encryption_and_names_the_application_unless_configured()
     {
         Connection("Host=db;Database=ainative;Username=app;Password=secret").Should().Contain("GSS Encryption Mode=Disable");
         Connection("Host=db;Database=ainative;Username=app;Password=secret;GSS Encryption Mode=Require").Should().Contain("Require").And.NotContain("Disable");
         Connection("Host=db;GssEncryptionMode=Prefer").Should().NotContain("Disable");
+
+        Connection("Host=db;Username=app").Should().Contain("Application Name=ainative", "否则 Npgsql 的指标用主机和用户名当连接池的名字");
+        Connection("Host=db;Username=app;Application Name=erp;GSS Encryption Mode=Require").Should().Contain("Application Name=erp").And.NotContain("ainative");
 
         var missing = () => Connection(null);
         missing.Should().Throw<InvalidOperationException>().WithMessage("*ConnectionStrings__Postgres*");

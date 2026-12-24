@@ -231,7 +231,7 @@ docker compose up -d --build
 
 把 `OTEL_EXPORTER_OTLP_ENDPOINT` 指向任何支持 OpenTelemetry（OTLP）的后端，例如 Grafana、Jaeger、Aspire 面板或各家云监控，就能看到一次对话、一次智能体运行或一次工作流执行里依次调用了哪些模型和动作、各用了多久和多少 token、错在哪一步。协议、请求头和服务名用标准变量：`OTEL_EXPORTER_OTLP_PROTOCOL`、`OTEL_EXPORTER_OTLP_HEADERS`、`OTEL_SERVICE_NAME`（默认 `ainative`）。不填则完全关闭。
 
-导出的只有编号、模型名、动作名、路由模板、主机名、SQL 模板、用量、耗时和错误类别；提问、回答、动作参数、具体网址和令牌都不导出，也没有打开它们的开关。静态文件、健康检查和后台轮询不记。
+导出的只有编号、模型名、动作名、路由模板、主机名、数据库名、SQL 模板、用量、耗时和错误类别。提问、回答、动作参数、错误详情、具体网址、令牌、成员的 IP 都不导出，也没有打开它们的开关；日志不走这里。静态文件、健康检查和后台轮询不进追踪，只计入指标。
 
 ## 多实例部署
 

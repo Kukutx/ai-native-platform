@@ -86,6 +86,11 @@ internal sealed class WorkflowExecutor(
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var outcome = await ExecuteStepAsync(state, run.Steps[index], StepPosition.ForTop(index), cancellationToken).ConfigureAwait(false);
+                if (outcome == StepOutcome.Failed)
+                {
+                    span.Fail(nameof(WorkflowRunStatus.Failed));
+                }
+
                 if (outcome.Kind != OutcomeKind.Completed)
                 {
                     return;
@@ -879,7 +884,7 @@ internal sealed class WorkflowExecutor(
         }
 
         feed.Publish(RealtimeEntities.WorkflowRun, run.Id, RealtimeChangeKind.Updated);
-        return stopsRun ? StepOutcome.Stopped : new StepOutcome(OutcomeKind.Completed, status, output, error);
+        return stopsRun ? StepOutcome.Failed : new StepOutcome(OutcomeKind.Completed, status, output, error);
     }
 
     private async Task WaitInAsync(
@@ -1103,6 +1108,8 @@ internal sealed class WorkflowExecutor(
         public static readonly StepOutcome Waiting = new(OutcomeKind.Waiting);
 
         public static readonly StepOutcome Stopped = new(OutcomeKind.Stopped);
+
+        public static readonly StepOutcome Failed = new(OutcomeKind.Stopped, WorkflowStepStatus.Failed);
     }
 
     /// <summary>

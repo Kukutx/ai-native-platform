@@ -126,7 +126,7 @@ public sealed partial class ActionContractTests(PostgresFixture postgres) : Inte
         typeof(IPlatformAction).Assembly.GetTypes()
             .Where(type => type is { IsAbstract: false, IsInterface: false }
                            && type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequest<>))
-                           && !type.GetCustomAttributes<RequireFeatureAttribute>().Any())
+                           && !type.GetCustomAttributes<RequireFeatureAttribute>(inherit: false).Any())
             .Select(type => type.Name)
             .Should().BeEquivalentTo(open);
     }
