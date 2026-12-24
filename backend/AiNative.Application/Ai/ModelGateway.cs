@@ -17,7 +17,10 @@ public interface IModelGateway
 
     IChatClient GetClient(string provider, string model);
 
-    decimal EstimateCostUsd(string provider, string model, long inputTokens, long outputTokens);
+    /// <summary>
+    /// 按单价估算一次调用的花费，从提示缓存读取的部分按缓存价算。
+    /// </summary>
+    decimal EstimateCostUsd(ModelSelection served, UsageDetails? usage);
 
     ModelCatalogDto Describe();
 }

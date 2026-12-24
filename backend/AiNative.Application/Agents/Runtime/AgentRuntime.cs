@@ -304,7 +304,7 @@ internal sealed class AgentRuntime(
     {
         var input = usage?.InputTokenCount ?? 0;
         var output = usage?.OutputTokenCount ?? 0;
-        var cost = models.EstimateCostUsd(served.Provider, served.Model, input, output);
+        var cost = models.EstimateCostUsd(served, usage);
         (run.Provider, run.Model) = (served.Provider, served.Model);
         run.InputTokens += input;
         run.OutputTokens += output;

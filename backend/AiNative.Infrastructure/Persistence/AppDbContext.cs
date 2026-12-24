@@ -432,7 +432,9 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         modelBuilder.Entity<ConversationMessage>(b =>
         {
             b.Property(x => x.Role).HasMaxLength(32);
-            b.Property(x => x.ContentJson).HasColumnType("jsonb");
+
+            // json 原样保存；jsonb 会重排工具参数的键，下一轮发给模型的前文就和上一轮不一样，命中不了缓存。
+            b.Property(x => x.ContentJson).HasColumnType("json");
             b.HasIndex(x => new { x.ConversationId, x.Seq }).IsUnique();
             b.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
         });

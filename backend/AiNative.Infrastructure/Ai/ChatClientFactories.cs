@@ -40,7 +40,9 @@ internal sealed class AnthropicChatClientFactory : IChatClientFactory
             client = client.WithOptions(o => o with { BaseUrl = baseUrl });
         }
 
-        return new SafeCallIdsChatClient(client.AsIChatClient(model));
+        return new SafeCallIdsChatClient(ClaudeChatClient.IsClaude(model)
+            ? new ClaudeChatClient(client.Beta.AsIChatClient(model), model)
+            : client.AsIChatClient(model));
     }
 }
 

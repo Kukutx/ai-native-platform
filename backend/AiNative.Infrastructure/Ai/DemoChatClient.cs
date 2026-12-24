@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using AiNative.Application.Chat;
 using Microsoft.Extensions.AI;
 
 namespace AiNative.Infrastructure.Ai;
@@ -58,7 +59,7 @@ internal sealed partial class DemoChatClient : IChatClient
         }
         else
         {
-            var question = messages.LastOrDefault(m => m.Role == ChatRole.User)?.Text ?? string.Empty;
+            var question = messages.LastOrDefault(m => m.Role == ChatRole.User) is { } asked ? TimedMessage.TextOf(asked) : string.Empty;
             reply = new ChatMessage(ChatRole.Assistant,
                 $"这是演示模型的回复：当前还没有配置真实的模型提供方，在 appsettings 的 Ai:Providers 中填写 Anthropic 或 OpenAI 兼容的 API Key 即可获得真实回答。\n\n你刚才说的是：{question}");
         }

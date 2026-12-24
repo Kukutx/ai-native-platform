@@ -53,7 +53,7 @@ openssl rand -base64 48   # 令牌签名密钥
 | `Ai__Embeddings__RequestDimensions` | 请求时要求模型输出的维度，只有部分模型支持（例如 OpenAI `text-embedding-3` 系列），默认不传。无论模型输出多少维，入库前都统一到 1024 维。 |
 | `Ai__Embeddings__BatchSize` | 每次请求向量化的片段数，默认 64。服务对单次请求的条数有限制时调小。 |
 | `Ai__Embeddings__MaxDistance` | 向量检索的相关性门槛（余弦距离，0 最相似），默认 `0.8`。不同模型的距离分布不同，检索结果里不相关的内容偏多时调小。 |
-| `Ai__Pricing__<模型>__InputPerMillion` / `__OutputPerMillion` | 自定义模型单价（美元 / 百万 token），用于预算和用量统计。内置了 Claude 各模型的单价；其他模型不配单价时花费按 0 记，月度预算对它不起作用，启动日志会逐个提醒。免费的本地模型把单价配成 0 即可消除提醒。 |
+| `Ai__Pricing__<模型>__InputPerMillion` / `__OutputPerMillion` | 自定义模型单价（美元 / 百万 token），用于预算和用量统计。内置了 Claude 各模型的单价；其他模型不配单价时花费按 0 记，月度预算对它不起作用，启动日志会逐个提醒。免费的本地模型把单价配成 0 即可消除提醒。读取提示缓存另有价格的加 `__CachedInputPerMillion`；输入很长时涨价的加 `__LongPromptTokens`（超过多少 token）和 `__LongPromptFactor`（乘以几）。 |
 | `Scheduler__MaxConcurrentRuns` | 每个实例同时执行的智能体数量上限，默认 4。 |
 | `Scheduler__Enabled` / `Workflows__Enabled` | 本实例是否执行智能体 / 工作流，默认都是 `true`。多实例部署时可以让部分实例只承担接口流量。 |
 | `Scheduler__PollInterval` | 没有唤醒信号时的兜底轮询间隔，默认 `00:00:10`。 |

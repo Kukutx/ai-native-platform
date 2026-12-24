@@ -6,7 +6,7 @@ public sealed class AiOptions
 
     public string DefaultProvider { get; set; } = "anthropic";
 
-    public string DefaultModel { get; set; } = "claude-opus-5-5";
+    public string DefaultModel { get; set; } = "claude-opus-5-6";
 
     /// <summary>
     /// 提供方名称 → 配置。名称由使用者自定（例如 "anthropic"、"deepseek"、"ollama"），Kind 决定协议。
@@ -90,4 +90,16 @@ public sealed class ModelPrice
     public decimal InputPerMillion { get; set; }
 
     public decimal OutputPerMillion { get; set; }
+
+    /// <summary>
+    /// 从提示缓存读取的输入的单价，不填按普通输入算。
+    /// </summary>
+    public decimal? CachedInputPerMillion { get; set; }
+
+    /// <summary>
+    /// 有的模型对长输入另定价：输入超过这么多 token 的请求，各项单价都乘以 <see cref="LongPromptFactor"/>。不填为没有。
+    /// </summary>
+    public long? LongPromptTokens { get; set; }
+
+    public decimal LongPromptFactor { get; set; } = 1m;
 }

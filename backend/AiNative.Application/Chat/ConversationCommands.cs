@@ -34,7 +34,7 @@ internal static class ChatMapping
     public static ConversationDto ToDto(this Conversation c) => new(c.Id, c.Title, c.AgentId, c.LastMessageAt, c.CreatedAt);
 
     /// <summary>
-    /// 工具结果保存时是一段 JSON 文本；从 jsonb 读回后变成字符串类型的 JsonElement，两种情况都还原成对象。
+    /// 工具结果保存时是一段 JSON 文本；从数据库读回后变成字符串类型的 JsonElement，两种情况都还原成对象。
     /// 不是合法 JSON 的旧数据原样作为字符串返回。
     /// </summary>
     public static JsonElement ResultElement(object? value)
@@ -125,15 +125,31 @@ internal static class ChatMapping
     }
 
     /// <summary>
-    /// 消息以 jsonb 存储，PostgreSQL 会重排对象键，多态内容的 $type 不再是第一个属性，读取时需要放宽这一限制。
+    /// 以前的消息存成 jsonb 时被 PostgreSQL 重排过对象键，多态内容的 $type 不一定是第一个属性，读取时需要放宽这一限制。
     /// </summary>
     private static readonly JsonSerializerOptions MessageJson = new(AIJsonUtilities.DefaultOptions)
     {
         AllowOutOfOrderMetadataProperties = true,
+        WriteIndented = false,
     };
 
+    /// <summary>
+    /// 读回来的消息发给模型时要和当时发的一模一样。工具结果保存前是字符串，读回后是 JSON 值，
+    /// 直接交给模型客户端会多一层引号和转义，所以还原成字符串。
+    /// </summary>
     public static ChatMessage? Deserialize(ConversationMessage row)
-        => JsonSerializer.Deserialize<ChatMessage>(row.ContentJson, MessageJson);
+    {
+        var message = JsonSerializer.Deserialize<ChatMessage>(row.ContentJson, MessageJson);
+        foreach (var result in message?.Contents.OfType<FunctionResultContent>() ?? [])
+        {
+            if (result.Result is JsonElement { ValueKind: JsonValueKind.String } text)
+            {
+                result.Result = text.GetString();
+            }
+        }
+
+        return message;
+    }
 
     public static string Serialize(ChatMessage message) => JsonSerializer.Serialize(message, MessageJson);
 }

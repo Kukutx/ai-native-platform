@@ -18,12 +18,19 @@ internal sealed class ModelGateway : IModelGateway
 
     private static readonly IReadOnlyDictionary<string, ModelPrice> BuiltInPrices = new Dictionary<string, ModelPrice>(StringComparer.OrdinalIgnoreCase)
     {
-        ["claude-fable-5-1"] = new() { InputPerMillion = 10m, OutputPerMillion = 50m },
-        ["claude-opus-5-5"] = new() { InputPerMillion = 4m, OutputPerMillion = 20m },
-        ["claude-opus-5"] = new() { InputPerMillion = 5m, OutputPerMillion = 25m },
-        ["claude-sonnet-5-5"] = new() { InputPerMillion = 2m, OutputPerMillion = 10m },
-        ["claude-haiku-5-5"] = new() { InputPerMillion = 0.10m, OutputPerMillion = 0.50m },
+        ["claude-fable-5-2"] = new() { InputPerMillion = 8m, OutputPerMillion = 40m, CachedInputPerMillion = 0.20m },
+        ["claude-fable-5-1"] = new() { InputPerMillion = 10m, OutputPerMillion = 50m, CachedInputPerMillion = 0.25m },
+        ["claude-opus-5-6"] = new() { InputPerMillion = 4m, OutputPerMillion = 20m, CachedInputPerMillion = 0.20m },
+        ["claude-opus-5-5"] = new() { InputPerMillion = 4m, OutputPerMillion = 20m, CachedInputPerMillion = 0.20m },
+        ["claude-opus-5"] = new() { InputPerMillion = 5m, OutputPerMillion = 25m, CachedInputPerMillion = 0.50m },
+        ["claude-sonnet-5-6"] = new() { InputPerMillion = 2m, OutputPerMillion = 10m, CachedInputPerMillion = 0.10m },
+        ["claude-sonnet-5-5"] = new() { InputPerMillion = 2m, OutputPerMillion = 10m, CachedInputPerMillion = 0.10m },
+        ["claude-haiku-5-5"] = new() { InputPerMillion = 0.10m, OutputPerMillion = 0.50m, CachedInputPerMillion = 0.01m, LongPromptTokens = 100_000, LongPromptFactor = 5m },
     };
+
+    // Anthropic 对写入提示缓存的部分多收 25%，并在用量里单独列出；别的服务写缓存不另收费，也没有这一项。
+    private const string CacheWriteTokens = "CacheCreationInputTokens";
+    private const decimal CacheWriteFactor = 1.25m;
 
     private readonly AiOptions _options;
     private readonly Dictionary<string, IChatClientFactory> _factories;
@@ -125,14 +132,27 @@ internal sealed class ModelGateway : IModelGateway
             : throw new ConflictException("model.kind_unsupported", $"不支持的模型协议 {options.Kind}。");
     }
 
-    public decimal EstimateCostUsd(string provider, string model, long inputTokens, long outputTokens)
+    public decimal EstimateCostUsd(ModelSelection served, UsageDetails? usage)
     {
-        if (!TryGetPrice(model, out var price))
+        if (usage is null || !TryGetPrice(served.Model, out var price))
         {
             return 0m;
         }
 
-        return Math.Round((inputTokens * price.InputPerMillion + outputTokens * price.OutputPerMillion) / 1_000_000m, 6);
+        // 输入总数里已经包含读取和写入缓存的部分。
+        var input = usage.InputTokenCount ?? 0;
+        var read = Math.Min(usage.CachedInputTokenCount ?? 0, input);
+        var written = Math.Min(usage.AdditionalCounts?.GetValueOrDefault(CacheWriteTokens) ?? 0, input - read);
+        var cost = (input - read - written) * price.InputPerMillion
+                   + read * (price.CachedInputPerMillion ?? price.InputPerMillion)
+                   + written * price.InputPerMillion * CacheWriteFactor
+                   + (usage.OutputTokenCount ?? 0) * price.OutputPerMillion;
+        if (price.LongPromptTokens is { } limit && input > limit)
+        {
+            cost *= price.LongPromptFactor;
+        }
+
+        return Math.Round(cost / 1_000_000m, 6);
     }
 
     public ModelCatalogDto Describe() => new(

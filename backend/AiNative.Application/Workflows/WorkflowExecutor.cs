@@ -609,8 +609,7 @@ internal sealed class WorkflowExecutor(
 
         var text = response.Text?.Trim() ?? string.Empty;
         var served = response.ServedBy(provider, model);
-        var inputTokens = response.Usage?.InputTokenCount ?? 0;
-        var outputTokens = response.Usage?.OutputTokenCount ?? 0;
+        var refused = response.FinishReason == ChatFinishReason.ContentFilter;
         return await InUnitAsync(() =>
         {
             db.CostEvents.Add(new CostEvent
@@ -618,12 +617,14 @@ internal sealed class WorkflowExecutor(
                 Actor = principal.Actor,
                 Provider = served.Provider,
                 Model = served.Model,
-                InputTokens = inputTokens,
-                OutputTokens = outputTokens,
-                CostUsd = models.EstimateCostUsd(served.Provider, served.Model, inputTokens, outputTokens),
+                InputTokens = response.Usage?.InputTokenCount ?? 0,
+                OutputTokens = response.Usage?.OutputTokenCount ?? 0,
+                CostUsd = models.EstimateCostUsd(served, response.Usage),
                 OccurredAt = clock.GetUtcNow(),
             });
-            return CompleteInAsync(db, changes, run, step, position, WorkflowStepStatus.Succeeded, null, LlmOutput(text), null, cancellationToken);
+            return refused
+                ? CompleteInAsync(db, changes, run, step, position, WorkflowStepStatus.Failed, null, null, "模型的安全规则拒绝了这次请求。", cancellationToken)
+                : CompleteInAsync(db, changes, run, step, position, WorkflowStepStatus.Succeeded, null, LlmOutput(text), null, cancellationToken);
         }, cancellationToken).ConfigureAwait(false);
     }
 

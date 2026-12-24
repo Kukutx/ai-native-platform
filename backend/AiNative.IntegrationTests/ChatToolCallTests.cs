@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AiNative.Application.Chat;
 using AiNative.Application.Common;
 using AiNative.Contracts.Agents;
 using AiNative.Contracts.Auth;
@@ -117,7 +118,7 @@ public sealed class ChatToolCallTests(PostgresFixture postgres) : IntegrationTes
         string? seen = null;
         Factory.Script.Handler = (messages, _) =>
         {
-            if (messages[^1].Text == "后来呢")
+            if (TimedMessage.TextOf(messages[^1]) == "后来呢")
             {
                 seen = messages.SelectMany(m => m.Contents).OfType<FunctionResultContent>().Last().Result?.ToString();
                 return Task.FromResult(ScriptedModel.Reply("已经入职了。"));
@@ -163,7 +164,7 @@ public sealed class ChatToolCallTests(PostgresFixture postgres) : IntegrationTes
     {
         var owner = await RegisterAsync();
         using var client = Client(owner.AccessToken);
-        Factory.Script.Handler = (messages, _) => Task.FromResult(messages[^1].Role == ChatRole.Tool || messages[^1].Text == "算了"
+        Factory.Script.Handler = (messages, _) => Task.FromResult(messages[^1].Role == ChatRole.Tool || TimedMessage.TextOf(messages[^1]) == "算了"
             ? ScriptedModel.Reply("好的。")
             : ScriptedModel.CallTool("agents_hire", Hire("小研")));
 
@@ -234,7 +235,7 @@ public sealed class ChatToolCallTests(PostgresFixture postgres) : IntegrationTes
         // 有的模型服务每次回复都从同一个编号数起，甚至一次回复里的两个调用同号。
         Factory.Script.Handler = (messages, _) => Task.FromResult(messages[^1].Role == ChatRole.Tool
             ? ScriptedModel.Reply("请确认。")
-            : new ChatResponse(new ChatMessage(ChatRole.Assistant, [.. messages[^1].Text.Split('、').Select(name => (AIContent)new FunctionCallContent("call_0", "agents_hire", Hire(name)))])));
+            : new ChatResponse(new ChatMessage(ChatRole.Assistant, [.. TimedMessage.TextOf(messages[^1]).Split('、').Select(name => (AIContent)new FunctionCallContent("call_0", "agents_hire", Hire(name)))])));
         var conversation = await PostAsync<ConversationDto>(client, "/api/conversations", new CreateConversationRequest());
 
         await SendAsync(client, conversation.Id, "小甲、小乙");
