@@ -44,7 +44,7 @@ openssl rand -base64 48   # 令牌签名密钥
 | `ConnectionStrings__Postgres` | 数据库连接字符串。Compose 里已按 `POSTGRES_PASSWORD` 拼好。 |
 | `Database__MigrateOnStartup` | 启动时自动迁移数据库。开发环境默认开，其他环境默认关；示例 Compose 里打开。 |
 | `ANTHROPIC_API_KEY` | Claude 的密钥。不配置任何模型时使用内置演示模型。 |
-| `Ai__Providers__<名称>__Kind` / `__BaseUrl` / `__ApiKey` / `__Models__0` | 增加模型供应商。`Kind` 为 `anthropic` 或 `openai`（OpenAI 及兼容端点，如 DeepSeek、通义、Ollama、vLLM）。`anthropic` 也可以设 `BaseUrl`，经由企业网关或代理访问 Claude（例如 `Ai__Providers__anthropic__BaseUrl`）。容器里连宿主机上的 Ollama 见下文。 |
+| `Ai__Providers__<名称>__Kind` / `__BaseUrl` / `__ApiKey` / `__Models__0` | 增加模型供应商。`Kind` 为 `anthropic` 或 `openai`（OpenAI 及兼容端点，如 DeepSeek、通义、Ollama、vLLM）。`anthropic` 也可以设 `BaseUrl`，经由企业网关或代理访问 Claude（例如 `Ai__Providers__anthropic__BaseUrl`）；网关不认识提示缓存和推理绑定设置、请求都返回 400 时，加 `__ClaudeExtensions=false`。容器里连宿主机上的 Ollama 见下文。 |
 | `Ai__DefaultProvider` / `Ai__DefaultModel` | 新智能体和对话的默认模型。 |
 | `Ai__Providers__<名称>__Fallbacks__0__Provider` / `__Model` | 这个供应商的模型出错（限流、欠费、故障）或迟迟没有回应时，按顺序改用的供应商和模型，默认没有。对话和资料会发给备用的供应商，只想用本地模型的不要配。 |
 | `Ai__FallbackAfter` | 模型多久没有任何回应就改用备用模型，默认 `00:02:00`，`0` 为不限。要比 `Workflows__LlmTimeout` 短，否则工作流先超时。 |
@@ -197,7 +197,7 @@ cd deploy
 docker compose up -d --build
 ```
 
-新镜像启动时自动迁移数据库。升级前建议先备份。
+新镜像启动时自动迁移数据库。升级前建议先备份。个别版本要重写整张表（例如 2026-12 的对话消息表），消息有几百万条时要等几分钟，期间对话会卡住，请在空闲时升级。
 
 ### 从 PostgreSQL 17 换到 19
 

@@ -1,0 +1,52 @@
+1:"$Sreact.fragment"
+2:"/_next/static/chunks/26wwppszu9urq.js"
+3:"/_next/static/chunks/31f-by8u_0wyi.js"
+4:"/_next/static/chunks/44rtcss6she2g.js"
+5:"/_next/static/chunks/2rf8msjan_l8v.js"
+6:"/_next/static/chunks/05ngn-zrr6xpq.js"
+7:"/_next/static/chunks/3-8itk-1b8z8u.js"
+8:"/_next/static/chunks/1eqhrrdp8dzgv.js"
+9:"/_next/static/chunks/06_brp429ih8z.js"
+a:I[66700,["$2","$3","$4","$5","$6","$7","$8","$9"],"Providers"]
+b:I[99845,["$2","$3","$4","$5","$6","$7","$8","$9"],"default"]
+c:I[48942,["$2","$3","$4","$5","$6","$7","$8","$9"],"default"]
+d:"/_next/static/chunks/3-q5cm97i292d.js"
+e:I[26569,["$2","$3","$4","$5","$6","$7","$8","$9","$d"],""]
+10:"ClientSegmentRoot"
+11:I[20496,["$2","$3","$4","$5","$6","$7","$8","$9"],"$10"]
+12:"/_next/static/chunks/12ja1by3an3p1.js"
+13:"/_next/static/chunks/1bgrxk2y7x4oi.js"
+14:"/_next/static/chunks/28lz2lhs0e1qq.js"
+15:"/_next/static/chunks/386w625odme10.js"
+16:I[67972,["$2","$3","$4","$5","$6","$7","$8","$9","$12","$13","$14","$15"],"default"]
+20:"ViewportBoundary"
+21:I[82053,["$2","$3","$4","$5","$6","$7","$8","$9"],"$20"]
+23:"MetadataBoundary"
+24:I[82053,["$2","$3","$4","$5","$6","$7","$8","$9"],"$23"]
+25:"$Sreact.suspense"
+27:I[55976,["$2","$3","$4","$5","$6","$7","$8","$9"],"default",1]
+:HL["/_next/static/chunks/2yyl63uv6biz4.css","style"]
+1b:X
+1e:[["children",{"s":"__PAGE__","h":512,"d":{"r":"$L1f","p":false,"v":null}}]]
+1c:[["children",{"s":"view","h":512,"d":{"r":"$L1d","p":false,"v":"$1b"},"c":"$Q1e"}]]
+19:[["children",{"s":"tasks","h":512,"d":{"r":"$L1a","p":false,"v":"$1b"},"c":"$Q1c"}]]
+f:[["children",{"s":"(workbench)","h":512,"d":{"r":["$","$1","c",{"children":[[["$","script","script-0",{"src":"/_next/static/chunks/12ja1by3an3p1.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/1bgrxk2y7x4oi.js","async":true,"nonce":"$undefined"}],["$","script","script-2",{"src":"/_next/static/chunks/28lz2lhs0e1qq.js","async":true,"nonce":"$undefined"}],["$","script","script-3",{"src":"/_next/static/chunks/386w625odme10.js","async":true,"nonce":"$undefined"}]],["$","$L11",null,{"Component":"$16","slots":{"children":["$","$Lb",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$Lc",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","main",null,{"className":"flex min-h-svh items-center justify-center p-6","children":["$","div",null,{"data-slot":"empty","className":"flex min-w-0 flex-1 flex-col items-center justify-center gap-6 rounded-lg border-dashed p-6 text-center text-balance md:p-12 max-w-md","children":[["$","div",null,{"data-slot":"empty-header","className":"flex max-w-sm flex-col items-center gap-2 text-center","children":[["$","div",null,{"data-slot":"empty-title","className":"text-lg font-medium tracking-tight","children":"页面不存在"}],["$","div",null,{"data-slot":"empty-description","className":"text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary","children":"链接可能已失效，或者页面已经移动。"}]]}],"$L17"]}]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]},"serverProvidedParams":{"params":{},"promises":["$@18"]}}]]}],"p":false,"v":null},"c":"$Q19"}]]
+0:{"P":null,"c":["","tasks","view"],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2yyl63uv6biz4.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/26wwppszu9urq.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/31f-by8u_0wyi.js","async":true,"nonce":"$undefined"}],["$","script","script-2",{"src":"/_next/static/chunks/44rtcss6she2g.js","async":true,"nonce":"$undefined"}],["$","script","script-3",{"src":"/_next/static/chunks/2rf8msjan_l8v.js","async":true,"nonce":"$undefined"}],["$","script","script-4",{"src":"/_next/static/chunks/05ngn-zrr6xpq.js","async":true,"nonce":"$undefined"}],["$","script","script-5",{"src":"/_next/static/chunks/3-8itk-1b8z8u.js","async":true,"nonce":"$undefined"}],["$","script","script-6",{"src":"/_next/static/chunks/1eqhrrdp8dzgv.js","async":true,"nonce":"$undefined"}],["$","script","script-7",{"src":"/_next/static/chunks/06_brp429ih8z.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"zh-CN","data-theme":"vercel","suppressHydrationWarning":true,"children":["$","body",null,{"className":"min-h-svh antialiased","children":["$","$La",null,{"children":["$","$Lb",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$Lc",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","main",null,{"className":"flex min-h-svh items-center justify-center p-6","children":["$","div",null,{"data-slot":"empty","className":"flex min-w-0 flex-1 flex-col items-center justify-center gap-6 rounded-lg border-dashed p-6 text-center text-balance md:p-12 max-w-md","children":[["$","div",null,{"data-slot":"empty-header","className":"flex max-w-sm flex-col items-center gap-2 text-center","children":[["$","div",null,{"data-slot":"empty-title","className":"text-lg font-medium tracking-tight","children":"页面不存在"}],["$","div",null,{"data-slot":"empty-description","className":"text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary","children":"链接可能已失效，或者页面已经移动。"}]]}],["$","div",null,{"data-slot":"empty-content","className":"flex w-full max-w-sm min-w-0 flex-col items-center gap-4 text-sm text-balance","children":["$","$Le",null,{"href":"/","children":"回到工作台","data-slot":"button","data-variant":"default","data-size":"default","className":"inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-4 py-2 has-[>svg]:px-3","ref":null}]}]]}]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}]}]]}],"p":false,"v":null},"c":"$Qf"},"h":{"r":["$","$1","h",{"children":[null,["$","$L21",null,{"children":"$L22"}],["$","$L24",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$25",null,{"name":"Next.Metadata","children":"$L26"}]}],null]}],null]}],"p":false,"v":null}},"m":"$undefined","G":["$27",[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2yyl63uv6biz4.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","p":"$undefined","d":"$undefined","b":"uVaP5PLyy0EYuMIJMcSU2"}
+28:I[60990,["$2","$3","$4","$5","$6","$7","$8","$9"],"ClientPageRoot"]
+29:"/_next/static/chunks/162nyo3-_gm0w.js"
+2a:"/_next/static/chunks/2t5t-ebhfylc2.js"
+2b:"/_next/static/chunks/39k26yrdnfl_7.js"
+2c:I[89245,["$2","$3","$4","$5","$6","$7","$8","$9","$12","$13","$14","$15","$29","$2a","$2b"],"default"]
+2f:I[82053,["$2","$3","$4","$5","$6","$7","$8","$9"],"OutletBoundary"]
+17:["$","div",null,{"data-slot":"empty-content","className":"flex w-full max-w-sm min-w-0 flex-col items-center gap-4 text-sm text-balance","children":["$","$Le",null,{"href":"/","children":"回到工作台","data-slot":"button","data-variant":"default","data-size":"default","className":"inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-4 py-2 has-[>svg]:px-3","ref":null}]}]
+1a:["$","$1","c",{"children":[null,["$","$Lb",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$Lc",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+1d:["$","$1","c",{"children":[null,["$","$Lb",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$Lc",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+1f:["$","$1","c",{"children":[["$","$L28",null,{"Component":"$2c","serverProvidedParams":{"searchParams":{},"params":"$f:0:1:d:r:props:children:1:props:serverProvidedParams:params","promises":["$@2d","$@2e"]}}],[["$","script","script-0",{"src":"/_next/static/chunks/162nyo3-_gm0w.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/2t5t-ebhfylc2.js","async":true,"nonce":"$undefined"}],["$","script","script-2",{"src":"/_next/static/chunks/39k26yrdnfl_7.js","async":true,"nonce":"$undefined"}]],["$","$L2f",null,{"children":["$","$25",null,{"name":"Next.MetadataOutlet","children":"$@30"}]}]]}]
+1b:C
+18:"$f:0:1:d:r:props:children:1:props:serverProvidedParams:params"
+2d:{}
+2e:"$f:0:1:d:r:props:children:1:props:serverProvidedParams:params"
+22:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#ffffff","media":"(prefers-color-scheme: light)"}],["$","meta","3",{"name":"theme-color","content":"#0a0a0a","media":"(prefers-color-scheme: dark)"}]]
+31:I[32428,["$2","$3","$4","$5","$6","$7","$8","$9"],"IconMark"]
+26:[["$","title","0",{"children":"AI 原生工作台"}],["$","meta","1",{"name":"description","content":"与 AI 智能体团队一起工作：对话、任务、审批与自动执行。"}],["$","link","2",{"rel":"icon","href":"/icon.svg?icon.3n1npiznemcbq.svg","sizes":"any","type":"image/svg+xml"}],["$","$L31","3",{}]]
+30:null

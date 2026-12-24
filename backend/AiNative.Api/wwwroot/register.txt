@@ -1,0 +1,46 @@
+1:"$Sreact.fragment"
+2:"/_next/static/chunks/26wwppszu9urq.js"
+3:"/_next/static/chunks/31f-by8u_0wyi.js"
+4:"/_next/static/chunks/44rtcss6she2g.js"
+5:"/_next/static/chunks/2rf8msjan_l8v.js"
+6:"/_next/static/chunks/05ngn-zrr6xpq.js"
+7:"/_next/static/chunks/3-8itk-1b8z8u.js"
+8:"/_next/static/chunks/1eqhrrdp8dzgv.js"
+9:"/_next/static/chunks/06_brp429ih8z.js"
+a:I[66700,["$2","$3","$4","$5","$6","$7","$8","$9"],"Providers"]
+b:I[99845,["$2","$3","$4","$5","$6","$7","$8","$9"],"default"]
+c:I[48942,["$2","$3","$4","$5","$6","$7","$8","$9"],"default"]
+d:"/_next/static/chunks/3-q5cm97i292d.js"
+e:I[26569,["$2","$3","$4","$5","$6","$7","$8","$9","$d"],""]
+10:"ClientSegmentRoot"
+11:I[20496,["$2","$3","$4","$5","$6","$7","$8","$9"],"$10"]
+12:"/_next/static/chunks/3bffizm4b008w.js"
+13:"/_next/static/chunks/386w625odme10.js"
+14:I[50765,["$2","$3","$4","$5","$6","$7","$8","$9","$12","$13"],"default"]
+1c:"ViewportBoundary"
+1d:I[82053,["$2","$3","$4","$5","$6","$7","$8","$9"],"$1c"]
+1f:"MetadataBoundary"
+20:I[82053,["$2","$3","$4","$5","$6","$7","$8","$9"],"$1f"]
+21:"$Sreact.suspense"
+23:I[55976,["$2","$3","$4","$5","$6","$7","$8","$9"],"default",1]
+:HL["/_next/static/chunks/2yyl63uv6biz4.css","style"]
+19:X
+1a:[["children",{"s":"__PAGE__","h":512,"d":{"r":"$L1b","p":false,"v":null}}]]
+17:[["children",{"s":"register","h":512,"d":{"r":"$L18","p":false,"v":"$19"},"c":"$Q1a"}]]
+f:[["children",{"s":"(auth)","h":512,"d":{"r":["$","$1","c",{"children":[[["$","script","script-0",{"src":"/_next/static/chunks/3bffizm4b008w.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/386w625odme10.js","async":true,"nonce":"$undefined"}]],["$","$L11",null,{"Component":"$14","slots":{"children":["$","$Lb",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$Lc",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","main",null,{"className":"flex min-h-svh items-center justify-center p-6","children":["$","div",null,{"data-slot":"empty","className":"flex min-w-0 flex-1 flex-col items-center justify-center gap-6 rounded-lg border-dashed p-6 text-center text-balance md:p-12 max-w-md","children":[["$","div",null,{"data-slot":"empty-header","className":"flex max-w-sm flex-col items-center gap-2 text-center","children":[["$","div",null,{"data-slot":"empty-title","className":"text-lg font-medium tracking-tight","children":"页面不存在"}],["$","div",null,{"data-slot":"empty-description","className":"text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary","children":"链接可能已失效，或者页面已经移动。"}]]}],["$","div",null,{"data-slot":"empty-content","className":"flex w-full max-w-sm min-w-0 flex-col items-center gap-4 text-sm text-balance","children":"$L15"}]]}]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]},"serverProvidedParams":{"params":{},"promises":["$@16"]}}]]}],"p":false,"v":null},"c":"$Q17"}]]
+0:{"P":null,"c":["","register"],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2yyl63uv6biz4.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/26wwppszu9urq.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/31f-by8u_0wyi.js","async":true,"nonce":"$undefined"}],["$","script","script-2",{"src":"/_next/static/chunks/44rtcss6she2g.js","async":true,"nonce":"$undefined"}],["$","script","script-3",{"src":"/_next/static/chunks/2rf8msjan_l8v.js","async":true,"nonce":"$undefined"}],["$","script","script-4",{"src":"/_next/static/chunks/05ngn-zrr6xpq.js","async":true,"nonce":"$undefined"}],["$","script","script-5",{"src":"/_next/static/chunks/3-8itk-1b8z8u.js","async":true,"nonce":"$undefined"}],["$","script","script-6",{"src":"/_next/static/chunks/1eqhrrdp8dzgv.js","async":true,"nonce":"$undefined"}],["$","script","script-7",{"src":"/_next/static/chunks/06_brp429ih8z.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"zh-CN","data-theme":"vercel","suppressHydrationWarning":true,"children":["$","body",null,{"className":"min-h-svh antialiased","children":["$","$La",null,{"children":["$","$Lb",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$Lc",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","main",null,{"className":"flex min-h-svh items-center justify-center p-6","children":["$","div",null,{"data-slot":"empty","className":"flex min-w-0 flex-1 flex-col items-center justify-center gap-6 rounded-lg border-dashed p-6 text-center text-balance md:p-12 max-w-md","children":[["$","div",null,{"data-slot":"empty-header","className":"flex max-w-sm flex-col items-center gap-2 text-center","children":[["$","div",null,{"data-slot":"empty-title","className":"text-lg font-medium tracking-tight","children":"页面不存在"}],["$","div",null,{"data-slot":"empty-description","className":"text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary","children":"链接可能已失效，或者页面已经移动。"}]]}],["$","div",null,{"data-slot":"empty-content","className":"flex w-full max-w-sm min-w-0 flex-col items-center gap-4 text-sm text-balance","children":["$","$Le",null,{"href":"/","children":"回到工作台","data-slot":"button","data-variant":"default","data-size":"default","className":"inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-4 py-2 has-[>svg]:px-3","ref":null}]}]]}]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}]}]]}],"p":false,"v":null},"c":"$Qf"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1d",null,{"children":"$L1e"}],["$","$L20",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$21",null,{"name":"Next.Metadata","children":"$L22"}]}],null]}],null]}],"p":false,"v":null}},"m":"$undefined","G":["$23",[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2yyl63uv6biz4.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","p":"$undefined","d":"$undefined","b":"uVaP5PLyy0EYuMIJMcSU2"}
+24:I[60990,["$2","$3","$4","$5","$6","$7","$8","$9"],"ClientPageRoot"]
+25:"/_next/static/chunks/3fvfewqcna1o2.js"
+26:I[30716,["$2","$3","$4","$5","$6","$7","$8","$9","$12","$13","$25"],"default"]
+29:I[82053,["$2","$3","$4","$5","$6","$7","$8","$9"],"OutletBoundary"]
+15:["$","$Le",null,{"href":"/","children":"回到工作台","data-slot":"button","data-variant":"default","data-size":"default","className":"inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-4 py-2 has-[>svg]:px-3","ref":null}]
+18:["$","$1","c",{"children":[null,["$","$Lb",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$Lc",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+1b:["$","$1","c",{"children":[["$","$L24",null,{"Component":"$26","serverProvidedParams":{"searchParams":{},"params":"$f:0:1:d:r:props:children:1:props:serverProvidedParams:params","promises":["$@27","$@28"]}}],[["$","script","script-0",{"src":"/_next/static/chunks/3fvfewqcna1o2.js","async":true,"nonce":"$undefined"}]],["$","$L29",null,{"children":["$","$21",null,{"name":"Next.MetadataOutlet","children":"$@2a"}]}]]}]
+19:C
+16:"$f:0:1:d:r:props:children:1:props:serverProvidedParams:params"
+27:{}
+28:"$f:0:1:d:r:props:children:1:props:serverProvidedParams:params"
+1e:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#ffffff","media":"(prefers-color-scheme: light)"}],["$","meta","3",{"name":"theme-color","content":"#0a0a0a","media":"(prefers-color-scheme: dark)"}]]
+2b:I[32428,["$2","$3","$4","$5","$6","$7","$8","$9"],"IconMark"]
+22:[["$","title","0",{"children":"AI 原生工作台"}],["$","meta","1",{"name":"description","content":"与 AI 智能体团队一起工作：对话、任务、审批与自动执行。"}],["$","link","2",{"rel":"icon","href":"/icon.svg?icon.3n1npiznemcbq.svg","sizes":"any","type":"image/svg+xml"}],["$","$L2b","3",{}]]
+2a:null

@@ -69,6 +69,12 @@ public sealed class ModelProviderOptions
 
     public string? BaseUrl { get; set; }
 
+    /// <summary>
+    /// 请求 Claude 模型时使用提示缓存，并在对话前文有改动时丢掉对不上的推理。经由不认识这两项设置的企业网关访问时关掉；
+    /// 关掉后，较新的 Claude 在前文有改动（例如确认了高风险操作）的对话里会拒绝之后的消息。
+    /// </summary>
+    public bool ClaudeExtensions { get; set; } = true;
+
     public List<string> Models { get; set; } = [];
 
     /// <summary>

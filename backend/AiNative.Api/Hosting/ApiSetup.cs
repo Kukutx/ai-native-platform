@@ -212,6 +212,9 @@ internal static class ApiSetup
         {
             // 再建好迁移历史表：空数据库上 EF 会先查询这张表，失败后才去创建，留下一条看着像故障的错误日志。
             await db.GetService<IHistoryRepository>().CreateIfNotExistsAsync().ConfigureAwait(false);
+
+            // 改列类型这样的迁移要重写整张表，数据多时超过默认的 30 秒，超时会让新版本一直启动不了。
+            db.Database.SetCommandTimeout(TimeSpan.FromHours(1));
             await db.Database.MigrateAsync().ConfigureAwait(false);
         }
     }

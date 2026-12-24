@@ -35,6 +35,8 @@ public sealed class ClaudeChatClientTests
     [InlineData("claude-opus-5-6")]
     [InlineData("claude-haiku-5-5")]
     [InlineData("claude-opus-10-1")]
+    [InlineData("anthropic/claude-opus-5-6")]
+    [InlineData("us.anthropic.claude-sonnet-5-6")]
     public async Task Steps_that_continue_are_cached_and_survive_an_edited_history(string model)
     {
         var (headers, body, response) = await SendAsync(model, WithTools);
@@ -71,24 +73,44 @@ public sealed class ClaudeChatClientTests
         body.GetRawText().Should().NotContain("cache_control").And.Contain("drop_block");
     }
 
-    [Fact]
-    public async Task Models_before_the_fifth_generation_get_no_thinking_settings()
+    [Theory]
+    [InlineData("claude-haiku-4-5")]
+    [InlineData("claude-3-5-haiku-20241022")]
+    public async Task Models_before_the_fifth_generation_get_no_thinking_settings(string model)
     {
-        var (headers, body, _) = await SendAsync("claude-haiku-4-5", WithTools);
+        var (headers, body, _) = await SendAsync(model, WithTools);
 
         body.TryGetProperty("thinking", out _).Should().BeFalse();
         body.TryGetProperty("cache_control", out _).Should().BeTrue();
         headers.Should().NotContain(h => h.Value.Contains("thinking-binding"));
     }
 
-    [Fact]
-    public async Task Other_models_behind_the_same_protocol_get_a_plain_request()
+    [Theory]
+    [InlineData("deepseek-chat", true)]
+    [InlineData("not-claude-5", true)]
+    [InlineData("claude-opus-5-6", false)]
+    public async Task Other_models_and_gateways_that_ask_for_it_get_a_plain_request(string model, bool extensions)
     {
-        var (headers, body, _) = await SendAsync("deepseek-chat", WithTools);
+        var (headers, body, _) = await SendAsync(model, WithTools, extensions);
 
         body.TryGetProperty("thinking", out _).Should().BeFalse();
         body.GetRawText().Should().NotContain("cache_control");
         headers.Should().NotContainKey("anthropic-beta");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_refusal_is_recognised_as_one(bool streaming)
+    {
+        await using var server = new AnthropicStub { Refuses = true };
+        using var client = Client("claude-opus-5-6", server);
+
+        var answer = streaming
+            ? await client.GetStreamingResponseAsync(History, WithTools, TestContext.Current.CancellationToken).ToChatResponseAsync(TestContext.Current.CancellationToken)
+            : await client.GetResponseAsync(History, WithTools, TestContext.Current.CancellationToken);
+
+        answer.FinishReason.Should().Be(ChatFinishReason.ContentFilter);
     }
 
     [Fact]
@@ -114,13 +136,13 @@ public sealed class ClaudeChatClientTests
         server.Requests[2].Body.GetRawText().Should().Be(inTurn.GetRawText());
     }
 
-    private static IChatClient Client(string model, AnthropicStub server)
-        => new AnthropicChatClientFactory().Create(new ModelProviderOptions { ApiKey = "test", BaseUrl = server.Url }, model);
+    private static IChatClient Client(string model, AnthropicStub server, bool extensions = true)
+        => new AnthropicChatClientFactory().Create(new ModelProviderOptions { ApiKey = "test", BaseUrl = server.Url, ClaudeExtensions = extensions }, model);
 
-    private static async Task<(Dictionary<string, string> Headers, JsonElement Body, ChatResponse Response)> SendAsync(string model, ChatOptions options)
+    private static async Task<(Dictionary<string, string> Headers, JsonElement Body, ChatResponse Response)> SendAsync(string model, ChatOptions options, bool extensions = true)
     {
         await using var server = new AnthropicStub();
-        using var client = Client(model, server);
+        using var client = Client(model, server, extensions);
 
         var response = await client.GetResponseAsync(History, options, TestContext.Current.CancellationToken);
         var (headers, body) = server.Requests.Should().ContainSingle().Subject;
@@ -150,6 +172,8 @@ public sealed class ClaudeChatClientTests
 
         public string Url { get; }
 
+        public bool Refuses { get; init; }
+
         public List<(Dictionary<string, string> Headers, JsonElement Body)> Requests { get; } = [];
 
         public async ValueTask DisposeAsync()
@@ -177,10 +201,12 @@ public sealed class ClaudeChatClientTests
                 Requests.Add((context.Request.Headers.AllKeys.ToDictionary(k => k!.ToLowerInvariant(), k => context.Request.Headers[k]!), body));
                 var streaming = body.TryGetProperty("stream", out var stream) && stream.GetBoolean();
                 context.Response.ContentType = streaming ? "text/event-stream" : "application/json";
-                await context.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(streaming ? Streamed : Whole));
+                await context.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(Refuses ? Refused(streaming ? Streamed : Whole) : streaming ? Streamed : Whole));
                 context.Response.Close();
             }
         }
+
+        private static string Refused(string answer) => answer.Replace("\"end_turn\"", "\"refusal\"", StringComparison.Ordinal).Replace("\"tool_use\",\"stop_sequence\"", "\"refusal\",\"stop_sequence\"", StringComparison.Ordinal);
 
         private const string Whole = """
             {"id":"msg_1","type":"message","role":"assistant","model":"claude","content":[{"type":"text","text":"好"}],"stop_reason":"end_turn","stop_sequence":null,

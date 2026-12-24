@@ -19,12 +19,12 @@ public static class TimedMessage
     public static ChatMessage Create(string text, string sentAt) => new(ChatRole.User, Prefix + sentAt + Suffix + text);
 
     /// <summary>
-    /// 对方写的原文。没有时间的（以前保存的）原样返回。
+    /// 消息给人看的文字：成员的消息去掉发送时间，没有时间的（以前保存的）和模型写的原样返回。
     /// </summary>
     public static string TextOf(ChatMessage message)
     {
         var text = message.Text;
-        var end = text.StartsWith(Prefix, StringComparison.Ordinal) ? text.IndexOf(Suffix, StringComparison.Ordinal) : -1;
+        var end = message.Role == ChatRole.User && text.StartsWith(Prefix, StringComparison.Ordinal) ? text.IndexOf(Suffix, StringComparison.Ordinal) : -1;
         return end < 0 ? text : text[(end + Suffix.Length)..];
     }
 }

@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using AiNative.Application.Chat;
 using AiNative.Application.Common;
+using AiNative.Contracts.Agents;
 using AiNative.Contracts.Chat;
 using AiNative.Contracts.Common;
 using AiNative.Contracts.Work;
@@ -97,6 +98,88 @@ public sealed class ChatTests(PostgresFixture postgres) : IntegrationTest(postgr
 
         // 一轮就超过预算的一半：仍然带上最近一轮，而不是什么都不带。汉字按一个字符算，不按保存时的转义算。
         sizes.Should().Equal(2, 4, 4, 4);
+
+        // 三轮加起来刚超过上限、上一轮又特别长：去掉最早的一轮就够了，上一轮还在。
+        sizes.Clear();
+        var other = await PostAsync<ConversationDto>(client, "/api/conversations", new CreateConversationRequest());
+        Factory.Script.Handler = (messages, _) =>
+        {
+            sizes.Add(messages.Count);
+            return Task.FromResult(ScriptedModel.Reply(new string('长', sizes.Count switch { 1 => 30_000, 2 => 85_000, _ => 6_000 })));
+        };
+        for (var i = 1; i <= 4; i++)
+        {
+            (await SendAsync(client, other.Id, $"消息 {i}")).Should().Contain("\"done\"");
+        }
+
+        sizes.Should().Equal(2, 4, 6, 6);
+    }
+
+    [Fact]
+    public async Task A_turn_stopped_while_a_tool_was_running_does_not_break_the_conversation()
+    {
+        var auth = await RegisterAsync();
+        using var client = Client(auth.AccessToken);
+        var conversation = await PostAsync<ConversationDto>(client, "/api/conversations", new CreateConversationRequest());
+        IReadOnlyList<ChatMessage> request = [];
+        Factory.Script.Handler = (messages, _) =>
+        {
+            request = messages;
+            return Task.FromResult(TimedMessage.TextOf(messages[^1]) == "看看任务"
+                ? ScriptedModel.CallTool("tasks_list", new Dictionary<string, object?>())
+                : ScriptedModel.Reply("好的。"));
+        };
+        await SendAsync(client, conversation.Id, "看看任务");
+
+        // 停在执行工具的时候：调用已经存下，结果还没有。
+        await WithDbAsync(db => db.ConversationMessages.IgnoreQueryFilters().Where(m => m.ConversationId == conversation.Id && m.Seq > 2).ExecuteDeleteAsync(Ct));
+        await SendAsync(client, conversation.Id, "继续");
+        await SendAsync(client, conversation.Id, "再继续");
+
+        request.Select(m => m.Role).Should().Equal(ChatRole.System, ChatRole.User, ChatRole.Assistant, ChatRole.Tool, ChatRole.User, ChatRole.Assistant, ChatRole.User);
+        var call = request[2].Contents.OfType<FunctionCallContent>().Should().ContainSingle().Subject;
+        var result = request[3].Contents.OfType<FunctionResultContent>().Should().ContainSingle().Subject;
+        result.CallId.Should().Be(call.CallId);
+        result.Result.Should().BeOfType<string>().Which.Should().Contain("interrupted");
+    }
+
+    [Fact]
+    public async Task What_an_agent_is_told_stays_the_same_while_its_team_changes_state()
+    {
+        var auth = await RegisterAsync();
+        using var client = Client(auth.AccessToken);
+        var lead = (await GetAsync<List<AgentDto>>(client, "/api/agents")).Single();
+        var first = await PostAsync<AgentDto>(client, "/api/agents", new SaveAgentRequest { Name = "小李", Title = "分析师", ReportsToId = lead.Id });
+        await PostAsync<AgentDto>(client, "/api/agents", new SaveAgentRequest { Name = "小王", Title = "编辑", ReportsToId = lead.Id });
+        var conversation = await PostAsync<ConversationDto>(client, "/api/conversations", new CreateConversationRequest { AgentId = lead.Id });
+        List<string> told = [];
+        Factory.Script.Handler = (messages, _) =>
+        {
+            told.Add(messages[0].Text);
+            return Task.FromResult(ScriptedModel.Reply("好的。"));
+        };
+
+        await SendAsync(client, conversation.Id, "你好");
+        await PostAsync<AgentDto>(client, $"/api/agents/{first.Id}/pause", new { });
+        await SendAsync(client, conversation.Id, "小李在吗");
+
+        told.Should().HaveCount(2);
+        told[0].Should().Contain("小李").And.Contain("小王").And.NotMatchRegex(@"\d{4}-\d{2}-\d{2}");
+        told[1].Should().Be(told[0]);
+    }
+
+    [Fact]
+    public async Task A_model_quoting_a_send_time_is_shown_in_full()
+    {
+        var auth = await RegisterAsync();
+        using var client = Client(auth.AccessToken);
+        var conversation = await PostAsync<ConversationDto>(client, "/api/conversations", new CreateConversationRequest());
+        Factory.Script.Handler = (_, _) => Task.FromResult(ScriptedModel.Reply("（发送时间：昨天）\n邮件内容"));
+
+        await SendAsync(client, conversation.Id, "（发送时间：我写的）\n念一下邮件");
+
+        (await GetAsync<List<ChatMessageDto>>(client, $"/api/conversations/{conversation.Id}/messages")).Select(m => m.Text)
+            .Should().Equal("（发送时间：我写的）\n念一下邮件", "（发送时间：昨天）\n邮件内容");
     }
 
     [Fact]
@@ -165,14 +248,14 @@ public sealed class ChatTests(PostgresFixture postgres) : IntegrationTest(postgr
             replayed = messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>().Select(c => System.Text.Json.JsonSerializer.Serialize(c.Arguments, PlatformJson.Options)).LastOrDefault();
             return Task.FromResult(ScriptedModel.HasToolResult(messages)
                 ? ScriptedModel.Reply("建好了。")
-                : ScriptedModel.CallTool("tasks_create", new Dictionary<string, object?> { ["title"] = "整理纪要", ["priority"] = "high", ["description"] = "本周" }));
+                : ScriptedModel.CallTool("tasks_create", new Dictionary<string, object?> { ["description"] = "本周", ["title"] = "整理纪要", ["priority"] = "high" }));
         };
         await SendAsync(client, conversation.Id, "建个任务");
         var inTurn = replayed;
 
         await SendAsync(client, conversation.Id, "谢谢");
 
-        inTurn.Should().StartWith("{\"title\"").And.Contain("priority");
+        inTurn.Should().MatchRegex("description.*title.*priority", "这不是 jsonb 会排成的顺序");
         replayed.Should().Be(inTurn);
     }
 

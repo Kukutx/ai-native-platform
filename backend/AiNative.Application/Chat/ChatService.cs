@@ -151,7 +151,7 @@ internal sealed class ChatTurnRunner(
             : await prompts.BuildSystemPromptAsync(agent, cancellationToken).ConfigureAwait(false)
               + $"\n\n## 当前场景\n你正在工作台与成员 {userName} 直接对话。按对方的要求回答或动手；操作以对方的权限执行；高风险操作在这里不走审批，对话里会出现确认卡片，对方点「执行」才生效。\n{TimedMessage.Explanation}";
         List<ChatMessage> messages = [new(ChatRole.System, system)];
-        messages.AddRange(history.Select(ChatMapping.Deserialize).OfType<ChatMessage>());
+        messages.AddRange(ChatMapping.ToModelMessages(history));
 
         var userMessage = TimedMessage.Create(text.Trim(), TimeZones.Describe(clock.GetUtcNow(), timeZone));
         messages.Add(userMessage);
@@ -255,15 +255,21 @@ internal sealed class ChatTurnRunner(
 
     /// <summary>
     /// 没超过上限时全部带上；超过时一次去掉一半，之后许多轮的开头都不变，前文可以继续命中缓存。
+    /// 一轮特别长、减半后剩不下两轮时，按完整的上限能留多少留多少，成员多半还在说上一轮的内容。
     /// 结果从一条用户消息开始，避免以孤立的工具调用或结果开头。
     /// </summary>
     private static List<ConversationMessage> TrimHistory(List<ConversationMessage> newestFirst)
     {
-        var kept = newestFirst.Count <= MaxHistoryMessages && newestFirst.Sum(m => m.ContentJson.Length) <= MaxHistoryChars
-            ? newestFirst.Count
-            : Within(MaxHistoryMessages / 2, MaxHistoryChars / 2) is var half and > 0
-                ? half
-                : Within(MaxHistoryMessages, MaxHistoryChars);
+        var kept = newestFirst.Count;
+        if (kept > MaxHistoryMessages || newestFirst.Sum(m => m.ContentJson.Length) > MaxHistoryChars)
+        {
+            kept = Within(MaxHistoryMessages / 2, MaxHistoryChars / 2);
+            if (newestFirst.Take(kept).Count(m => m.Role == ChatRole.User.Value) < 2)
+            {
+                kept = Within(MaxHistoryMessages, MaxHistoryChars);
+            }
+        }
+
         return [.. newestFirst.Take(kept).Reverse()];
 
         // 从最新往前数，不超过预算、并且以用户消息开头的最多有几条。
