@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using AiNative.Application.Abstractions;
 using AiNative.Application.Access;
 using AiNative.Application.Actions;
 using AiNative.Application.Modules;
@@ -102,6 +103,32 @@ public sealed partial class ActionContractTests(PostgresFixture postgres) : Inte
         {
             features.Should().Contain(feature, $"{type.FullName} 上的 [RequireFeature] 引用了没有任何模块声明的权限");
         }
+    }
+
+    /// <summary>
+    /// 权限只在请求管道里查，控制器上没有；忘了声明的请求任何登录的人都能用。确实不需要的写进这里，并说明由谁把关。
+    /// </summary>
+    [Fact]
+    public void Every_request_declares_a_feature_or_is_listed_as_open()
+    {
+        string[] open =
+        [
+            // 登录前后的账号操作：只碰自己的账号。
+            "ChangePasswordCommand", "GetAuthOptionsQuery", "GetSessionQuery", "LoginCommand", "RegisterCommand", "SwitchTenantCommand",
+            // 按每个动作自己的权限过滤或检查。
+            "InvokeActionCommand", "ListActionsQuery",
+            // 客户端据此决定显示哪些入口。
+            "ListModulesQuery",
+            // 凭网址里的令牌。
+            "ReceiveWorkflowWebhookCommand",
+        ];
+
+        typeof(IPlatformAction).Assembly.GetTypes()
+            .Where(type => type is { IsAbstract: false, IsInterface: false }
+                           && type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequest<>))
+                           && !type.GetCustomAttributes<RequireFeatureAttribute>(inherit: false).Any())
+            .Select(type => type.Name)
+            .Should().BeEquivalentTo(open);
     }
 
     [Fact]

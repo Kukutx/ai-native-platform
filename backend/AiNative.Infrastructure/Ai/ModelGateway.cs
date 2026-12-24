@@ -124,11 +124,15 @@ internal sealed class ModelGateway : IModelGateway
     private ModelSelection Named(string provider, string model)
         => new(_providers.Keys.First(k => string.Equals(k, provider, StringComparison.OrdinalIgnoreCase)), model);
 
+    /// <summary>
+    /// 每个模型客户端都带追踪：模型、用量、耗时和错误，换到备用模型时各记一段。
+    /// 不记提问和回答的内容；错误已经由网关记日志，这里不再传日志器。
+    /// </summary>
     private IChatClient Create(ModelSelection target)
     {
         var options = _providers[target.Provider];
         return _factories.TryGetValue(options.Kind, out var factory)
-            ? factory.Create(options, target.Model)
+            ? new OpenTelemetryChatClient(factory.Create(options, target.Model), logger: null, Telemetry.SourceName) { EnableSensitiveData = false }
             : throw new ConflictException("model.kind_unsupported", $"不支持的模型协议 {options.Kind}。");
     }
 
