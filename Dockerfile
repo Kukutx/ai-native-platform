@@ -6,19 +6,21 @@
 #   部署：见 deploy/docker-compose.yml 与 docs/deployment.md
 # 构建阶段在构建机的原生架构上运行，产物与架构无关，可以直接 docker buildx build --platform linux/amd64,linux/arm64。
 
-ARG NODE_VERSION=24
+ARG NODE_VERSION=26
 ARG DOTNET_VERSION=11.0
 
 # ---------- Web 工作台：Next.js 静态导出 ----------
-FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-bookworm-slim AS web
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-trixie-slim AS web
 WORKDIR /src
 ENV CI=1 \
-    NEXT_TELEMETRY_DISABLED=1 \
-    COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
+    NEXT_TELEMETRY_DISABLED=1
+
+# Node 从 25 起不再自带 corepack：按 package.json 的 packageManager 装同一版 pnpm。
+COPY package.json ./
+RUN npm install --global "$(node -p "require('./package.json').packageManager")"
 
 # 先只拷依赖清单，源码改动时复用依赖层。
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
 COPY apps/desktop/package.json apps/desktop/
 COPY apps/mobile/package.json apps/mobile/
