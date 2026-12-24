@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { AppSidebar } from '@/components/app/app-sidebar';
 import { firstAllowedEntry, navigationEntryFor } from '@/components/app/navigation';
 import { useSession } from '@/components/app/session-provider';
+import { useSidebarPreference } from '@/components/app/sidebar-resizer';
 import { Icons } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,15 +39,28 @@ export default function WorkbenchLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
+    <WorkbenchFrame>
+      <RouteGuard>{children}</RouteGuard>
+    </WorkbenchFrame>
+  );
+}
+
+/** 侧栏和内容区。侧栏的宽窄、收起状态按这台设备上次的样子打开。 */
+function WorkbenchFrame({ children }: { children: React.ReactNode }) {
+  const [sidebar, setSidebar] = useSidebarPreference();
+
+  return (
+    <SidebarProvider
+      open={sidebar.open}
+      onOpenChange={(open) => setSidebar({ open })}
+      style={{ '--sidebar-width': `${sidebar.width}px` } as React.CSSProperties}
+    >
+      <AppSidebar width={sidebar.width} onWidthChange={(width) => setSidebar({ width })} />
       <SidebarInset className='min-w-0'>
         <header className='flex h-12 shrink-0 items-center gap-2 border-b px-4 md:hidden'>
-          <SidebarTrigger />
+          <SidebarTrigger aria-label='打开菜单' />
         </header>
-        <div className='flex min-h-0 flex-1 flex-col'>
-          <RouteGuard>{children}</RouteGuard>
-        </div>
+        <div className='flex min-h-0 flex-1 flex-col'>{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

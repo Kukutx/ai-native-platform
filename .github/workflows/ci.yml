@@ -88,7 +88,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm type-check
       - run: pnpm lint
-      - name: 共享客户端单元测试
+      - name: 共享客户端和 Web 单元测试
         run: pnpm test:client
       - name: 构建 Web（含静态导出）
         run: |
