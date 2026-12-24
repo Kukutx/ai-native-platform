@@ -26,7 +26,11 @@ export function useMoveDeal() {
     // 按操作顺序逐个提交：连续推进同一个商机时，最后停在最后一次选的阶段。
     scope: { id: 'move-deal' },
     mutationFn: ({ deal, stage, note }: MoveRequest) => api.crm.deals.move(deal.id, { stageId: stage.id, note }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['crm'] }),
+    onSuccess: (_deal, move) => {
+      queryClient.setQueriesData<CrmPipelineDto>({ queryKey: ['crm', 'pipeline'] }, (pipeline) => pipeline && applyMove(pipeline, move));
+    },
+    // 不等刷新完成：下一次推进紧接着就提交。
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['crm'] }),
   });
 }
 

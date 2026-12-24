@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { UpdateWorkItemRequest, WorkItemDto, WorkItemStatus } from '@ainative/api-client';
+import type { PagedResultOfWorkItemDto, UpdateWorkItemRequest, WorkItemDto, WorkItemStatus } from '@ainative/api-client';
 import { useSession } from '@/components/app/session-provider';
 import { api } from '@/lib/api';
 import { usePendingVariables } from '@/lib/pending';
@@ -57,10 +57,17 @@ export function useChangeTaskStatus() {
       const latest = saved && Date.parse(saved.updatedAt) >= Date.parse(task.updatedAt) ? saved : task;
       return api.workItems.update(task.id, updateRequest(latest, { status }));
     },
-    onSuccess: (saved) => queryClient.setQueryData(queryKeys.savedWorkItem(saved.id), saved),
-    onSettled: async (_data, _error, { task }) => {
-      await queryClient.invalidateQueries({ queryKey: ['work-items'] });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.workItem(task.id) });
+    onSuccess: (saved) => {
+      queryClient.setQueryData(queryKeys.savedWorkItem(saved.id), saved);
+      queryClient.setQueriesData<PagedResultOfWorkItemDto>(
+        { queryKey: ['work-items'] },
+        (list) => list && { ...list, items: list.items.map((task) => (task.id === saved.id ? saved : task)) },
+      );
+    },
+    // 不等刷新完成：下一次改动紧接着就提交。
+    onSettled: (_data, _error, { task }) => {
+      void queryClient.invalidateQueries({ queryKey: ['work-items'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.workItem(task.id) });
     },
   });
 }

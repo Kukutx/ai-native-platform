@@ -5,6 +5,7 @@ export const queryKeys = {
   agents: ['agents'] as const,
   agent: (id: string) => ['agents', id] as const,
   orgChart: ['agents', 'org-chart'] as const,
+  /** 任务列表：缓存的都是分页结果（PagedResultOfWorkItemDto）。 */
   workItems: (filters?: object) => ['work-items', filters ?? {}] as const,
   workItem: (id: string) => ['work-item', id] as const,
   /** 最近一次改状态后保存下来的任务（不含评论、子任务等详情）。 */

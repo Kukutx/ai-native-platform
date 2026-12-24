@@ -34,7 +34,9 @@ export default function AnalyticsReportsPage() {
     // 按操作顺序逐个提交，最后留下的是最后一次排的顺序。
     scope: { id: 'reorder-reports' },
     mutationFn: (ids: string[]) => api.analytics.reorderReports({ ids }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.analyticsReports }),
+    onSuccess: (saved) => queryClient.setQueryData(queryKeys.analyticsReports, saved),
+    // 不等刷新完成：下一次调整紧接着就提交。
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.analyticsReports }),
   });
   // 先按还没保存完的顺序显示，避免卡片跳动。
   const order = usePendingVariables<string[]>(reorderKey).at(-1);
