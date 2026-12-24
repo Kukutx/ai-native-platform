@@ -9,4 +9,9 @@ public sealed class RegistrationOptions
     public const string SectionName = "Auth";
 
     public bool AllowRegistration { get; set; } = true;
+
+    /// <summary>
+    /// 新空间的默认货币（ISO 4217 代码），之后可以在空间设置里改。
+    /// </summary>
+    public string DefaultCurrency { get; set; } = "CNY";
 }

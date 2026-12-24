@@ -192,7 +192,10 @@ public sealed record SaveCrmDealRequest
 
     public decimal? Amount { get; init; }
 
-    public string Currency { get; init; } = "CNY";
+    /// <summary>
+    /// 货币；新建时留空为空间的默认货币，修改时留空表示不变。
+    /// </summary>
+    public string? Currency { get; init; }
 
     public DateOnly? ExpectedCloseDate { get; init; }
 

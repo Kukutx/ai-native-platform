@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using AiNative.Application.Abstractions;
 using AiNative.Application.Common;
 using AiNative.Application.Modules;
@@ -709,9 +708,6 @@ internal static partial class ErpValidation
 
     public const int MaxLines = 200;
 
-    public static IRuleBuilderOptions<T, string> Currency<T>(this IRuleBuilder<T, string> rule)
-        => rule.Must(c => CurrencyPattern().IsMatch((c ?? string.Empty).Trim().ToUpperInvariant())).WithMessage("货币请填写 3 位字母代码，例如 CNY、USD。");
-
     /// <summary>
     /// 数量最多 4 位小数，与数据库精度一致。
     /// </summary>
@@ -735,7 +731,4 @@ internal static partial class ErpValidation
                 .Must(p => HasPriceScale(p!.Value)).When(l => l.UnitPrice.HasValue).WithMessage("单价最多 4 位小数。");
         }).OverridePropertyName("lines");
     }
-
-    [GeneratedRegex("^[A-Z]{3}$")]
-    private static partial Regex CurrencyPattern();
 }

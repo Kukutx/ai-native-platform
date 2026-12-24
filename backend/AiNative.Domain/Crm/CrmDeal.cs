@@ -57,7 +57,7 @@ public sealed class CrmDeal : TenantEntity
     /// <summary>
     /// ISO 4217 货币代码，例如 CNY、USD。
     /// </summary>
-    public string Currency { get; set; } = "CNY";
+    public required string Currency { get; set; }
 
     public DateOnly? ExpectedCloseDate { get; set; }
 

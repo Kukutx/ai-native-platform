@@ -46,7 +46,8 @@ public sealed record ChangePasswordRequest
 public sealed record UserDto(Guid Id, string Email, string DisplayName);
 
 /// <param name="TimeZone">空间时区（IANA 名称），"今天""本月"和按天统计都按它计算。</param>
-public sealed record TenantSummaryDto(Guid Id, string Name, string Slug, bool IsOwner, string TimeZone);
+/// <param name="DefaultCurrency">空间的默认货币（ISO 4217 代码），新建商机、产品和订单时默认使用。</param>
+public sealed record TenantSummaryDto(Guid Id, string Name, string Slug, bool IsOwner, string TimeZone, string DefaultCurrency);
 
 /// <param name="DisabledFeatures">所属模块在当前空间未启用的功能权限。即使角色授予了，接口也会拒绝，客户端据此隐藏入口。</param>
 public sealed record SessionDto(

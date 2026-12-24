@@ -168,7 +168,7 @@ public sealed class ErpSalesOrder : TenantEntity
 
     public ErpSalesOrderStatus Status { get; private set; }
 
-    public string Currency { get; set; } = "CNY";
+    public required string Currency { get; set; }
 
     public DateOnly OrderDate { get; set; }
 
@@ -321,7 +321,7 @@ public sealed class ErpPurchaseOrder : TenantEntity
 
     public ErpPurchaseOrderStatus Status { get; private set; }
 
-    public string Currency { get; set; } = "CNY";
+    public required string Currency { get; set; }
 
     public DateOnly OrderDate { get; set; }
 

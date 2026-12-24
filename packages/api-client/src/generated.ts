@@ -8341,11 +8341,13 @@ export interface TenantSettingsDto {
     name: string;
     slug: string;
     timeZone: string;
+    defaultCurrency: string;
 }
 
 export interface UpdateTenantSettingsRequest {
     name: string;
     timeZone: string;
+    defaultCurrency?: string | undefined;
 }
 
 export interface AgentDto {
@@ -8651,6 +8653,7 @@ export interface TenantSummaryDto {
     slug: string;
     isOwner: boolean;
     timeZone: string;
+    defaultCurrency: string;
 }
 
 export interface RegisterRequest {
@@ -8900,7 +8903,7 @@ export interface SaveCrmDealRequest {
     contactId?: string | undefined;
     stageId?: string | undefined;
     amount?: number | undefined;
-    currency?: string;
+    currency?: string | undefined;
     expectedCloseDate?: string | undefined;
     description?: string;
     ownerUserId?: string | undefined;
@@ -9098,7 +9101,7 @@ export interface SaveErpProductRequest {
     description?: string;
     price?: number | undefined;
     cost?: number | undefined;
-    currency?: string;
+    currency?: string | undefined;
     trackInventory?: boolean;
     reorderPoint?: number | undefined;
     isActive?: boolean;
@@ -9270,7 +9273,7 @@ export type ErpPurchaseOrderStatus = "draft" | "ordered" | "received" | "cancell
 export interface SaveErpPurchaseOrderRequest {
     supplierId: string;
     warehouseId?: string | undefined;
-    currency?: string;
+    currency?: string | undefined;
     orderDate?: string | undefined;
     expectedDate?: string | undefined;
     note?: string;

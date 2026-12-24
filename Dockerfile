@@ -32,7 +32,9 @@ COPY tools/precompress.mjs tools/
 COPY packages/api-client packages/api-client
 COPY apps/web apps/web
 # 接口地址留空：页面和接口同源。
+ARG PRODUCT_NAME=""
 ENV NEXT_PUBLIC_API_URL="" \
+    NEXT_PUBLIC_PRODUCT_NAME="$PRODUCT_NAME" \
     NEXT_OUTPUT=export
 RUN pnpm --filter @ainative/web exec next build \
     && node tools/precompress.mjs apps/web/out

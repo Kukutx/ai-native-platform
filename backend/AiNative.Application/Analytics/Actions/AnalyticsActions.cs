@@ -46,7 +46,7 @@ public sealed class QueryMetricInput
     [Description("拆分维度键（见 analytics.list_metrics），例如 owner 按负责人、product 按产品；不填只看总量")]
     public string? Breakdown { get; init; }
 
-    [Description("金额类指标的货币代码，例如 CNY；不填时取区间内金额最多的货币")]
+    [Description("金额类指标的货币代码，例如 CNY；不填时取空间的默认货币，区间内没有用到它时取金额最多的一种")]
     public string? Currency { get; init; }
 
     [Description("拆分时最多列出几组，其余合并为「其他」，默认 5")]

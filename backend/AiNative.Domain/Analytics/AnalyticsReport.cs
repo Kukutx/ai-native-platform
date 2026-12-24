@@ -54,7 +54,7 @@ public sealed class AnalyticsReport : TenantEntity
     public string? Breakdown { get; set; }
 
     /// <summary>
-    /// 金额类指标的货币；为空时取区间内金额最多的货币。
+    /// 金额类指标的货币；为空时取空间的默认货币，区间内没有用到它时取金额最多的一种。
     /// </summary>
     public string? Currency { get; set; }
 

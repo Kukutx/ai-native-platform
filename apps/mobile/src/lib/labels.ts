@@ -215,10 +215,10 @@ export function formatQuantity(value: number | null | undefined, unit?: string) 
   return unit ? `${text} ${unit}` : text;
 }
 
-const currencySymbols: Record<string, string> = { CNY: '¥', USD: '$', EUR: '€', HKD: 'HK$', JPY: '¥', GBP: '£' };
+const currencySymbols: Record<string, string> = { CNY: '¥', USD: '$', EUR: '€', HKD: 'HK$', JPY: 'JP¥', GBP: '£' };
 
 /** 金额加千分位和货币符号。不依赖 Intl 的货币格式，各平台的 JS 引擎表现一致。 */
-export function formatAmount(amount: number | null | undefined, currency = 'CNY') {
+export function formatAmount(amount: number | null | undefined, currency: string) {
   if (amount === null || amount === undefined) {
     return '—';
   }
@@ -229,9 +229,9 @@ export function formatAmount(amount: number | null | undefined, currency = 'CNY'
   return `${symbol}${grouped}${fraction ? `.${fraction}` : ''}`;
 }
 
-/** 多币种合计：每种货币一段，用「 + 」连接。 */
-export function formatTotals(totals: { amount: number; currency: string }[] | undefined) {
-  return totals?.length ? totals.map((t) => formatAmount(t.amount, t.currency)).join(' + ') : formatAmount(0);
+/** 多币种合计：每种货币一段，用「 + 」连接；还没有金额时按 fallback（空间的默认货币）显示 0。 */
+export function formatTotals(totals: { amount: number; currency: string }[] | undefined, fallback: string) {
+  return totals?.length ? totals.map((t) => formatAmount(t.amount, t.currency)).join(' + ') : formatAmount(0, fallback);
 }
 
 /** 只有日期的值（yyyy-MM-dd）原样按本地日期显示。 */
@@ -281,7 +281,7 @@ export function formatMetric(value: number | null | undefined, unit: MetricUnit,
 
   switch (unit) {
     case 'amount':
-      return formatAmount(value, currency ?? 'CNY');
+      return currency ? formatAmount(value, currency) : compactNumber(value);
     case 'percent':
       return `${Math.round(value * 10) / 10}%`;
     case 'usd':

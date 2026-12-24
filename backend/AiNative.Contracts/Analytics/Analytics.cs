@@ -50,7 +50,7 @@ public sealed record MetricQueryRequest
     public string? Breakdown { get; init; }
 
     /// <summary>
-    /// 金额类指标的货币；不传时取区间内金额最多的货币。
+    /// 金额类指标的货币；不传时取空间的默认货币，区间内没有用到它时取金额最多的一种。
     /// </summary>
     public string? Currency { get; init; }
 

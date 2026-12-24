@@ -33,7 +33,7 @@ public sealed class ErpProduct : TenantEntity
     /// <summary>
     /// 售价与采购价的货币（ISO 4217）。
     /// </summary>
-    public string Currency { get; set; } = "CNY";
+    public required string Currency { get; set; }
 
     public bool TrackInventory { get; set; } = true;
 

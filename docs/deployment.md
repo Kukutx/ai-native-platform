@@ -30,6 +30,10 @@ openssl rand -base64 48   # 令牌签名密钥
 
 对公网提供服务前，请先完成下面的 HTTPS 和「关闭自助注册」两步。
 
+### 换成自己的产品名
+
+产品名在构建时写进页面，默认「AI 原生工作台」。用 Compose 从源码构建时在 `deploy/.env` 里设 `PRODUCT_NAME`，再重新构建（`docker compose up -d --build`）；直接构建镜像时用 `docker build --build-arg PRODUCT_NAME=名称 .`。手机端和桌面端的名称分别在 `apps/mobile/app.json` 的 `expo.name` 和 `apps/desktop/src-tauri/tauri.conf.json` 的 `productName`、窗口 `title`。
+
 ## 配置
 
 所有配置都可以用环境变量覆盖，层级之间用两个下划线：`Auth:SigningKey` 写成 `Auth__SigningKey`，数组写成 `Cors__AllowedOrigins__0`。Compose 部署时把变量写进 `deploy/.env` 即可，应用容器会原样读取。
@@ -38,6 +42,7 @@ openssl rand -base64 48   # 令牌签名密钥
 | --- | --- |
 | `Auth__SigningKey` | **必填**。登录令牌的签名密钥，至少 32 个字符。缺失、太短或沿用仓库里的开发密钥时拒绝启动。更换后所有成员需要重新登录（API 密钥不受影响）；没有设置 `Secrets__MasterKey` 时，「集成」里已保存的密钥也会解不开。 |
 | `Auth__AllowRegistration` | 是否允许自助注册新空间，默认 `true`。私有部署建好自己的空间后设为 `false`，之后由管理员在「设置 → 成员」里添加成员（可设置初始密码）。 |
+| `Auth__DefaultCurrency` | 新空间的默认货币，3 位字母代码，默认 `CNY`。每个空间之后可以在「设置 → 空间」里改。 |
 | `Auth__AccessTokenLifetime` | 登录有效期，默认 `7.00:00:00`（7 天）。`POST /api/auth/refresh` 可换发新令牌；修改密码会让之前签发的令牌全部失效。 |
 | `Auth__RateLimitPerMinute` | 每个客户端 IP 每分钟最多调用登录、注册、修改密码的次数，默认 `20`，`0` 表示不限。部署在反向代理后面时要打开 `ASPNETCORE_FORWARDEDHEADERS_ENABLED`，否则所有人共用代理的 IP。 |
 | `Auth__LoginThrottle__MaxFailures` | 同一邮箱在 `Auth__LoginThrottle__Window`（默认 15 分钟）内连续输错密码达到这个次数（默认 `10`）后暂时拒绝登录，`0` 表示不限。 |

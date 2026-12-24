@@ -82,7 +82,7 @@ public readonly record struct AnalyticsPeriod(DateOnly From, DateOnly To)
 /// 指标查询引擎：解析区间与时区、取样、选货币、按天/周/月分桶、拆分取前几组、计算环比。
 /// 各指标只负责取样，口径和计算方式在这里保持一致。
 /// </summary>
-public sealed class AnalyticsEngine(MetricCatalog catalog, TenantCalendar calendar, TimeProvider clock)
+public sealed class AnalyticsEngine(MetricCatalog catalog, TenantCalendar calendar, TenantCurrency tenantCurrency, TimeProvider clock)
 {
     public const string OtherGroup = "__other__";
 
@@ -154,11 +154,13 @@ public sealed class AnalyticsEngine(MetricCatalog catalog, TenantCalendar calend
         IReadOnlyList<string> currencies = [];
         if (metric.Unit == MetricUnit.Amount)
         {
+            // 不同货币的金额不能比大小：先看空间的默认货币，没有用到时才取金额最多的一种。
+            var main = await tenantCurrency.DefaultAsync(cancellationToken).ConfigureAwait(false);
             currencies = [.. samples.Where(s => s.Currency is not null)
                 .GroupBy(s => s.Currency!)
-                .OrderByDescending(g => g.Sum(s => s.Value)).ThenBy(g => g.Key, StringComparer.Ordinal)
+                .OrderByDescending(g => g.Key == main).ThenByDescending(g => g.Sum(s => s.Value)).ThenBy(g => g.Key, StringComparer.Ordinal)
                 .Select(g => g.Key)];
-            currency = string.IsNullOrWhiteSpace(request.Currency) ? currencies.FirstOrDefault() : request.Currency.Trim().ToUpperInvariant();
+            currency = Currencies.Normalize(request.Currency) ?? currencies.FirstOrDefault() ?? main;
             var selected = currency;
             samples = [.. samples.Where(s => s.Currency == selected)];
         }

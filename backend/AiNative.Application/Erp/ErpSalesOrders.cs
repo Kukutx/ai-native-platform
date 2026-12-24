@@ -57,7 +57,7 @@ public sealed class SaveErpSalesOrderRequestValidator : AbstractValidator<SaveEr
 {
     public SaveErpSalesOrderRequestValidator()
     {
-        RuleFor(x => x.Currency!).Currency().When(x => x.Currency is not null).OverridePropertyName("currency");
+        RuleFor(x => x.Currency).Currency().OverridePropertyName("currency");
         RuleFor(x => x.Note).Text(2_000, "备注").OverridePropertyName("note");
         this.Lines(x => x.Lines);
     }
@@ -113,6 +113,7 @@ internal sealed class ErpSalesOrderHandlers(
     ITextMatcher text,
     IChangeFeed changes,
     TenantCalendar calendar,
+    TenantCurrency currencies,
     TimeProvider clock) :
     IRequestHandler<ListErpSalesOrdersQuery, PagedResult<ErpSalesOrderDto>>,
     IRequestHandler<GetErpSalesOrderQuery, ErpSalesOrderDto>,
@@ -184,10 +185,11 @@ internal sealed class ErpSalesOrderHandlers(
         var order = new ErpSalesOrder
         {
             Number = await records.NextNumberAsync("SO", cancellationToken).ConfigureAwait(false),
+            Currency = await currencies.ResolveAsync(r.Currency, cancellationToken).ConfigureAwait(false),
             CreatedBy = tenant.Actor,
             OwnerUserId = owner,
         };
-        await ApplyAsync(order, r, cancellationToken).ConfigureAwait(false);
+        await ApplyAsync(order, r, isNew: true, cancellationToken).ConfigureAwait(false);
         db.ErpSalesOrders.Add(order);
         changes.Publish(ErpRealtime.SalesOrder, order.Id, RealtimeChangeKind.Created);
         if (request.Confirm)
@@ -218,7 +220,7 @@ internal sealed class ErpSalesOrderHandlers(
         var order = await records.SalesOrderAsync(request.Id, cancellationToken).ConfigureAwait(false);
         await records.EnsureOwnerAsync(r.OwnerUserId, cancellationToken).ConfigureAwait(false);
         order.OwnerUserId = r.OwnerUserId;
-        await ApplyAsync(order, r, cancellationToken).ConfigureAwait(false);
+        await ApplyAsync(order, r, isNew: false, cancellationToken).ConfigureAwait(false);
         order.UpdatedAt = now;
         changes.Publish(ErpRealtime.SalesOrder, order.Id, RealtimeChangeKind.Updated);
         return (await ErpMapping.SalesOrdersAsync(db, [order], cancellationToken).ConfigureAwait(false))[0];
@@ -340,13 +342,14 @@ internal sealed class ErpSalesOrderHandlers(
         // 这张订单每个产品发出去（减去已退回）的数量和成本，退回时按它们的平均值冲回，毛利与发货时的成本一致。
         var settled = await db.ErpStockDocuments.AsNoTracking()
             .Where(d => d.SalesOrderId == order.Id)
-            .SelectMany(d => d.Lines, (d, l) => new { d.Kind, l.ProductId, l.Quantity, l.CostAmount })
+            .SelectMany(d => d.Lines, (d, l) => new { d.Kind, l.ProductId, l.Quantity, l.CostAmount, l.CostCurrency })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var document = await documents.CreateAsync(ErpStockDocumentKind.SalesReturn, order, null, warehouseId, r.Note, request.RunId, cancellationToken).ConfigureAwait(false);
         foreach (var (line, quantity) in ErpDocuments.Ordered(order.Lines, quantities))
         {
             var product = products[line.ProductId];
-            var shipped = settled.Where(x => x.ProductId == line.ProductId).ToList();
+            // 发货后产品换了货币的，旧成本不能当成新货币的金额，改用产品现在的参考成本。
+            var shipped = settled.Where(x => x.ProductId == line.ProductId && x.CostCurrency == product.Currency).ToList();
             var netQuantity = shipped.Sum(x => ErpStockDocument.Sign(x.Kind) * x.Quantity);
             var netCost = shipped.Sum(x => ErpStockDocument.Sign(x.Kind) * x.CostAmount);
             var unitCost = netQuantity > 0 ? ErpCosting.Unit(netCost / netQuantity) : product.Cost ?? 0;
@@ -464,13 +467,13 @@ internal sealed class ErpSalesOrderHandlers(
         => PublishAsync(order, eventType, cancellationToken, document);
 
     /// <summary>
-    /// 写入客户、仓库与订单行。来自商机时带出客户、联系人和货币；只选了联系人时带上其所属客户；联系人与客户对不上时拒绝。
+    /// 写入客户、仓库与订单行。来自商机时带出客户、联系人，新建时还带出货币（修改时没填货币表示不变）；只选了联系人时带上其所属客户；联系人与客户对不上时拒绝。
     /// </summary>
-    private async Task ApplyAsync(ErpSalesOrder order, SaveErpSalesOrderRequest r, CancellationToken cancellationToken)
+    private async Task ApplyAsync(ErpSalesOrder order, SaveErpSalesOrderRequest r, bool isNew, CancellationToken cancellationToken)
     {
         var companyId = r.CompanyId;
         var contactId = r.ContactId;
-        var currency = r.Currency;
+        var currency = Currencies.Normalize(r.Currency);
         if (r.DealId is { } dealId)
         {
             var deal = await db.CrmDeals.AsNoTracking().Where(d => d.Id == dealId).Select(d => new { d.CompanyId, d.ContactId, d.Currency })
@@ -488,7 +491,7 @@ internal sealed class ErpSalesOrderHandlers(
             }
 
             companyId ??= deal.CompanyId;
-            currency ??= deal.Currency;
+            currency ??= isNew ? deal.Currency : null;
         }
 
         if (contactId is { } id)
@@ -510,7 +513,7 @@ internal sealed class ErpSalesOrderHandlers(
         }
 
         var warehouse = await records.ResolveWarehouseAsync(r.WarehouseId, cancellationToken).ConfigureAwait(false);
-        order.Currency = (currency ?? "CNY").Trim().ToUpperInvariant();
+        order.Currency = currency ?? order.Currency;
         var (lines, _) = await records.BuildLinesAsync(r.Lines, order.Currency, p => p.Price, cancellationToken).ConfigureAwait(false);
         order.CompanyId = companyId;
         order.ContactId = contactId;

@@ -110,6 +110,7 @@ internal sealed class ErpProductHandlers(
     ITextMatcher text,
     ITransactionLock locks,
     IChangeFeed changes,
+    TenantCurrency currencies,
     TimeProvider clock) :
     IRequestHandler<ListErpProductsQuery, PagedResult<ErpProductDto>>,
     IRequestHandler<ListErpCategoriesQuery, IReadOnlyList<string>>,
@@ -177,7 +178,13 @@ internal sealed class ErpProductHandlers(
     {
         var sku = NormalizeSku(request.Request.Sku);
         await EnsureSkuAvailableAsync(sku, null, cancellationToken).ConfigureAwait(false);
-        var product = new ErpProduct { Sku = sku, Name = request.Request.Name.Trim(), CreatedBy = tenant.Actor };
+        var product = new ErpProduct
+        {
+            Sku = sku,
+            Name = request.Request.Name.Trim(),
+            Currency = await currencies.ResolveAsync(request.Request.Currency, cancellationToken).ConfigureAwait(false),
+            CreatedBy = tenant.Actor,
+        };
         Apply(product, request.Request);
         db.ErpProducts.Add(product);
         changes.Publish(ErpRealtime.Product, product.Id, RealtimeChangeKind.Created);
@@ -225,7 +232,7 @@ internal sealed class ErpProductHandlers(
         }
 
         // 库存成本按产品货币计价，暂不做汇率换算：还有库存时不能换货币，否则已有的成本就对不上了。
-        var currency = r.Currency.Trim().ToUpperInvariant();
+        var currency = Currencies.Normalize(r.Currency) ?? product.Currency;
         if (currency != product.Currency
             && await db.ErpStockLevels.AnyAsync(l => l.ProductId == product.Id && l.OnHand != 0, cancellationToken).ConfigureAwait(false))
         {
@@ -283,7 +290,7 @@ internal sealed class ErpProductHandlers(
         product.Description = r.Description.Trim();
         product.Price = r.Price;
         product.Cost = r.Cost;
-        product.Currency = r.Currency.Trim().ToUpperInvariant();
+        product.Currency = Currencies.Normalize(r.Currency) ?? product.Currency;
         product.TrackInventory = r.TrackInventory;
         product.ReorderPoint = r.TrackInventory ? r.ReorderPoint : null;
         product.IsActive = r.IsActive;

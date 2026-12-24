@@ -118,7 +118,7 @@ public sealed class ClaudeChatClientTests
     {
         await using var server = new AnthropicStub();
         using var client = Client("claude-opus-5-6", server);
-        List<ChatMessage> turn = [new(ChatRole.System, "你是助手。"), TimedMessage.Create("建个任务", "2026-12-24 09:30（星期四，Europe/Rome）")];
+        List<ChatMessage> turn = [new(ChatRole.System, "你是助手。"), TimedMessage.Create("建个任务", "2026-12-24 09:30（星期四，Europe/Rome）", "EUR")];
         var answer = await client.GetStreamingResponseAsync(turn, WithTools, TestContext.Current.CancellationToken).ToChatResponseAsync(TestContext.Current.CancellationToken);
         turn.AddRange(answer.Messages);
         var call = answer.Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>().Should().ContainSingle().Subject;

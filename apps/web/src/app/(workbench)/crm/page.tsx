@@ -57,6 +57,7 @@ function CrmDeals() {
   const [closing, setClosing] = useState<MoveRequest | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const ownerUserId = mine ? session?.user.id : undefined;
+  const currency = session?.tenant.defaultCurrency ?? '';
   const pipeline = useQuery({ queryKey: queryKeys.crmPipeline(ownerUserId), queryFn: ({ signal }) => api.crm.deals.pipeline(ownerUserId, signal), enabled: view === 'board' });
   const board = usePendingMoves(pipeline.data);
   // 阶段设置需要阶段列表：看板从销售漏斗里取，列表视图从阶段目录取。
@@ -143,9 +144,9 @@ function CrmDeals() {
       ) : board ? (
         <>
           <div className='grid gap-4 sm:grid-cols-3'>
-            <StatCard label='进行中' value={formatTotals(board.openTotals)} />
-            <StatCard label='加权预测' hint='按各阶段成交概率折算' value={formatTotals(board.weightedTotals)} />
-            <StatCard label='本月赢单' value={formatTotals(board.wonThisMonth)} />
+            <StatCard label='进行中' value={formatTotals(board.openTotals, currency)} />
+            <StatCard label='加权预测' hint='按各阶段成交概率折算' value={formatTotals(board.weightedTotals, currency)} />
+            <StatCard label='本月赢单' value={formatTotals(board.wonThisMonth, currency)} />
           </div>
           <div className='flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2'>
             {board.stages.map((column) => (
@@ -175,7 +176,7 @@ function CrmDeals() {
                   }
                 }}
               >
-                <ColumnHeader column={column} closedWindowDays={board.closedWindowDays} />
+                <ColumnHeader column={column} closedWindowDays={board.closedWindowDays} currency={currency} />
                 <div className='flex min-h-16 flex-col gap-2 overflow-y-auto'>
                   {column.deals.map((deal) => (
                     <DealCard key={deal.id} deal={deal} stages={stages} draggable={manage} onMove={(stage) => requestMove(deal, stage)} />
@@ -213,7 +214,7 @@ function CrmDeals() {
   );
 }
 
-function ColumnHeader({ column, closedWindowDays }: { column: CrmPipelineStageDto; closedWindowDays: number }) {
+function ColumnHeader({ column, closedWindowDays, currency }: { column: CrmPipelineStageDto; closedWindowDays: number; currency: string }) {
   return (
     <div className='space-y-0.5 px-2 py-1.5'>
       <div className='flex items-center justify-between text-sm font-medium'>
@@ -225,7 +226,7 @@ function ColumnHeader({ column, closedWindowDays }: { column: CrmPipelineStageDt
         <span className='text-muted-foreground'>{column.dealCount}</span>
       </div>
       <p className='text-muted-foreground truncate text-xs tabular-nums'>
-        {formatTotals(column.totals, true)}
+        {formatTotals(column.totals, currency, true)}
         {column.stage.kind === 'open' ? ` · ${column.stage.probability}%` : ` · 近 ${closedWindowDays} 天`}
       </p>
     </div>

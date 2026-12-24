@@ -34,6 +34,7 @@ export default function ErpScreen() {
   const [lowOnly, setLowOnly] = useState(false);
   const [search, setSearch] = useState('');
   const term = useDeferredValue(search.trim()) || undefined;
+  const session = useQuery({ queryKey: ['session'], queryFn: ({ signal }) => getApi().auth.session(signal) });
   const summary = useQuery({ queryKey: ['erp', 'summary'], queryFn: ({ signal }) => getApi().erp.summary.get(signal) });
   const filter = segment === 'sales' ? salesStatus : segment === 'purchase' ? purchaseStatus : lowOnly;
   const rows = useQuery({
@@ -104,7 +105,7 @@ export default function ErpScreen() {
                 <View style={styles.summary}>
                   <View style={styles.summaryItem}>
                     <Muted>本月发货</Muted>
-                    <Text style={[styles.amount, { color: p.text }]}>{formatTotals(summary.data.shippedThisMonth)}</Text>
+                    <Text style={[styles.amount, { color: p.text }]}>{formatTotals(summary.data.shippedThisMonth, session.data?.tenant.defaultCurrency ?? '')}</Text>
                   </View>
                   <View style={styles.summaryItem}>
                     <Muted>待发货</Muted>

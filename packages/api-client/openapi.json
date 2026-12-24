@@ -8724,7 +8724,8 @@
           "id",
           "name",
           "slug",
-          "timeZone"
+          "timeZone",
+          "defaultCurrency"
         ],
         "properties": {
           "id": {
@@ -8738,6 +8739,9 @@
             "type": "string"
           },
           "timeZone": {
+            "type": "string"
+          },
+          "defaultCurrency": {
             "type": "string"
           }
         }
@@ -8757,6 +8761,10 @@
           },
           "timeZone": {
             "type": "string"
+          },
+          "defaultCurrency": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -10061,7 +10069,8 @@
           "name",
           "slug",
           "isOwner",
-          "timeZone"
+          "timeZone",
+          "defaultCurrency"
         ],
         "properties": {
           "id": {
@@ -10078,6 +10087,9 @@
             "type": "boolean"
           },
           "timeZone": {
+            "type": "string"
+          },
+          "defaultCurrency": {
             "type": "string"
           }
         }
@@ -11133,7 +11145,8 @@
             "nullable": true
           },
           "currency": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "expectedCloseDate": {
             "type": "string",
@@ -11985,7 +11998,8 @@
             "nullable": true
           },
           "currency": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "trackInventory": {
             "type": "boolean"
@@ -12732,7 +12746,8 @@
             "nullable": true
           },
           "currency": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "orderDate": {
             "type": "string",

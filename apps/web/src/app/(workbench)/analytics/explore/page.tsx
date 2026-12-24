@@ -336,7 +336,7 @@ function Explorer({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={AUTO}>自动（金额最多的）</SelectItem>
+                  <SelectItem value={AUTO}>自动（默认货币优先）</SelectItem>
                   {result.currencies.map((c) => (
                     <SelectItem key={c} value={c}>
                       {c}

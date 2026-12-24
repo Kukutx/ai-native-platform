@@ -20,4 +20,9 @@ public sealed class Tenant : Entity
     /// 空间时区（IANA 名称，如 Asia/Shanghai）。按天统计、"今天""本月"这类日期都按它计算。
     /// </summary>
     public string TimeZone { get; set; } = "UTC";
+
+    /// <summary>
+    /// 默认货币（ISO 4217 代码）。新建商机、产品和订单时没有指明货币就用它；已有的记录各自带着自己的货币，不受影响。
+    /// </summary>
+    public required string DefaultCurrency { get; set; }
 }

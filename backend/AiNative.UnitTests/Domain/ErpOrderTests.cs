@@ -10,7 +10,7 @@ public sealed class ErpOrderTests
     [Fact]
     public void Lines_round_amounts_to_cents_and_total_follows_the_lines()
     {
-        var order = new ErpSalesOrder { Number = "SO-0001" };
+        var order = new ErpSalesOrder { Number = "SO-0001", Currency = "CNY" };
 
         order.SetLines([ErpOrderLine.Create(Guid.NewGuid(), 3, 0.335m), ErpOrderLine.Create(Guid.NewGuid(), 1.5m, 10)]);
 
@@ -21,7 +21,7 @@ public sealed class ErpOrderTests
     [Fact]
     public void Lines_need_positive_quantities_and_at_least_one_line()
     {
-        var order = new ErpSalesOrder { Number = "SO-0001" };
+        var order = new ErpSalesOrder { Number = "SO-0001", Currency = "CNY" };
 
         FluentActions.Invoking(() => ErpOrderLine.Create(Guid.NewGuid(), 0, 1)).Should().Throw<DomainException>().Which.Code.Should().Be("erp_order.invalid_quantity");
         FluentActions.Invoking(() => ErpOrderLine.Create(Guid.NewGuid(), 1, -1)).Should().Throw<DomainException>().Which.Code.Should().Be("erp_order.invalid_price");
@@ -31,7 +31,7 @@ public sealed class ErpOrderTests
     [Fact]
     public void Sales_orders_move_draft_confirmed_shipped_and_only_drafts_can_change()
     {
-        var order = new ErpSalesOrder { Number = "SO-0001" };
+        var order = new ErpSalesOrder { Number = "SO-0001", Currency = "CNY" };
         var product = Guid.NewGuid();
         order.SetLines([ErpOrderLine.Create(product, 1, 1)]);
 
@@ -50,7 +50,7 @@ public sealed class ErpOrderTests
     public void Partial_shipments_add_up_and_closing_ends_the_order()
     {
         var (a, b) = (Guid.NewGuid(), Guid.NewGuid());
-        var order = new ErpSalesOrder { Number = "SO-0001" };
+        var order = new ErpSalesOrder { Number = "SO-0001", Currency = "CNY" };
         order.SetLines([ErpOrderLine.Create(a, 3, 0.335m), ErpOrderLine.Create(b, 2, 5)]);
         order.Confirm(Now);
 
@@ -79,7 +79,7 @@ public sealed class ErpOrderTests
     public void Returns_never_exceed_what_was_delivered()
     {
         var product = Guid.NewGuid();
-        var order = new ErpSalesOrder { Number = "SO-0001" };
+        var order = new ErpSalesOrder { Number = "SO-0001", Currency = "CNY" };
         order.SetLines([ErpOrderLine.Create(product, 5, 2)]);
         order.Confirm(Now);
 
@@ -94,7 +94,7 @@ public sealed class ErpOrderTests
     [Fact]
     public void Purchase_orders_can_be_cancelled_until_received()
     {
-        var order = new ErpPurchaseOrder { Number = "PO-0001" };
+        var order = new ErpPurchaseOrder { Number = "PO-0001", Currency = "CNY" };
         order.SetLines([ErpOrderLine.Create(Guid.NewGuid(), 1, 1)]);
 
         FluentActions.Invoking(() => order.Receive(All(order), Now)).Should().Throw<DomainException>();
@@ -109,7 +109,7 @@ public sealed class ErpOrderTests
     public void Purchase_orders_receive_in_batches_and_return_received_goods()
     {
         var product = Guid.NewGuid();
-        var order = new ErpPurchaseOrder { Number = "PO-0001" };
+        var order = new ErpPurchaseOrder { Number = "PO-0001", Currency = "CNY" };
         order.SetLines([ErpOrderLine.Create(product, 10, 3)]);
         order.Place(Now);
 

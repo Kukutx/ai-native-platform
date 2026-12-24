@@ -185,7 +185,7 @@ internal sealed class AnalyticsReportHandlers(
     {
         report.Description = r.Description.Trim();
         report.Breakdown = string.IsNullOrWhiteSpace(r.Breakdown) ? null : r.Breakdown.Trim();
-        report.Currency = string.IsNullOrWhiteSpace(r.Currency) ? null : r.Currency.Trim().ToUpperInvariant();
+        report.Currency = Currencies.Normalize(r.Currency);
         report.Range = r.Range;
         report.Interval = r.Interval;
         report.Chart = r.Chart;

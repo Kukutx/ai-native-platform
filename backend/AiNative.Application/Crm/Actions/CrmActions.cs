@@ -488,8 +488,8 @@ public sealed class CreateCrmDealInput
     [Description("预计金额")]
     public decimal? Amount { get; init; }
 
-    [Description("货币代码，默认 CNY")]
-    public string Currency { get; init; } = "CNY";
+    [Description("货币代码，例如 CNY；只有就是空间的默认货币时才省略")]
+    public string? Currency { get; init; }
 
     [Description("预计成交日期，格式 yyyy-MM-dd")]
     public DateOnly? ExpectedCloseDate { get; init; }

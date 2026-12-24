@@ -148,8 +148,8 @@ internal sealed class ChatTurnRunner(
         }
 
         var userName = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.DisplayName).FirstAsync(cancellationToken).ConfigureAwait(false);
-        var timeZone = await db.Tenants.AsNoTracking().Where(t => t.Id == conversation.TenantId).Select(t => t.TimeZone)
-            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var space = await db.Tenants.AsNoTracking().Where(t => t.Id == conversation.TenantId).Select(t => new { t.TimeZone, t.DefaultCurrency })
+            .FirstAsync(cancellationToken).ConfigureAwait(false);
 
         // 系统提示词在一段对话里要保持不变，随时间变化的内容跟着消息走（见 TimedMessage）。
         var system = agent is null
@@ -159,7 +159,7 @@ internal sealed class ChatTurnRunner(
         List<ChatMessage> messages = [new(ChatRole.System, system)];
         messages.AddRange(ChatMapping.ToModelMessages(history));
 
-        var userMessage = TimedMessage.Create(text.Trim(), TimeZones.Describe(clock.GetUtcNow(), timeZone));
+        var userMessage = TimedMessage.Create(text.Trim(), TimeZones.Describe(clock.GetUtcNow(), space.TimeZone), space.DefaultCurrency);
         messages.Add(userMessage);
         await PersistAsync(conversation.Id, ++seq, userMessage, cancellationToken).ConfigureAwait(false);
 

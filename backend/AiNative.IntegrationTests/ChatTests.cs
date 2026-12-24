@@ -198,7 +198,7 @@ public sealed class ChatTests(PostgresFixture postgres) : IntegrationTest(postgr
         await SendAsync(client, conversation.Id, " 今天几号 ");
 
         request[0].Text.Should().Contain("发送时间").And.NotMatchRegex(@"\d{4}-\d{2}-\d{2}");
-        request[1].Text.Should().MatchRegex(@"^（发送时间：\d{4}-\d{2}-\d{2} \d{2}:\d{2}（星期.，.+）\）\n今天几号$");
+        request[1].Text.Should().MatchRegex(@"^（发送时间：\d{4}-\d{2}-\d{2} \d{2}:\d{2}（星期.，.+）；默认货币：CNY）\n今天几号$");
         (await GetAsync<List<ChatMessageDto>>(client, $"/api/conversations/{conversation.Id}/messages")).Select(m => m.Text).Should().Equal("今天几号", "收到。");
     }
 

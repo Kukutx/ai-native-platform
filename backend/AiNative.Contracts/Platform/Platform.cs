@@ -126,7 +126,7 @@ public sealed record CreateApiKeyRequest
 /// </summary>
 public sealed record CreatedApiKeyDto(ApiKeyDto Key, string Token);
 
-public sealed record TenantSettingsDto(Guid Id, string Name, string Slug, string TimeZone);
+public sealed record TenantSettingsDto(Guid Id, string Name, string Slug, string TimeZone, string DefaultCurrency);
 
 public sealed record UpdateTenantSettingsRequest
 {
@@ -136,4 +136,9 @@ public sealed record UpdateTenantSettingsRequest
     /// IANA 时区名，如 Asia/Shanghai。
     /// </summary>
     public required string TimeZone { get; init; }
+
+    /// <summary>
+    /// 默认货币（ISO 4217 代码，如 CNY、EUR）；不传表示不改。只影响以后新建的记录。
+    /// </summary>
+    public string? DefaultCurrency { get; init; }
 }
