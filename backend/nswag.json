@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/nswag",
-  "runtime": "Net100",
+  "runtime": "Net110",
   "defaultVariables": null,
   "documentGenerator": {
     "fromDocument": {
