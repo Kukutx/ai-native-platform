@@ -36,3 +36,6 @@ overrides:
   # GHSA-rwwr-mcmf-whxp (plist < 5.0.1): simple-plist, which Expo's prebuild uses through xcode, asks for 3.x.
   # Remove once simple-plist accepts a fixed version.
   plist: ^5.2.2
+  # GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 (minimatch < 11.0.8): Expo's fingerprint tool asks for 10.x.
+  # Remove once @expo/fingerprint accepts 11.
+  '@expo/fingerprint>minimatch': ^11.0.8
