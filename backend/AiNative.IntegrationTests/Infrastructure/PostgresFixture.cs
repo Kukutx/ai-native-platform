@@ -24,7 +24,7 @@ public sealed class PostgresFixture : IAsyncLifetime
             return;
         }
 
-        _container = new PostgreSqlBuilder("pgvector/pgvector:pg17").Build();
+        _container = new PostgreSqlBuilder("pgvector/pgvector:pg19").Build();
         await _container.StartAsync().ConfigureAwait(false);
         AdminConnectionString = _container.GetConnectionString();
     }

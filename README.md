@@ -26,7 +26,7 @@
 
 | 层 | 选型 |
 | --- | --- |
-| 后端 | .NET 10、ASP.NET Core、EF Core 10 + Npgsql、PostgreSQL 17（pgvector 镜像）、SignalR、Microsoft.Extensions.AI、Serilog |
+| 后端 | .NET 11、ASP.NET Core、EF Core 11 + Npgsql、PostgreSQL 19（pgvector 镜像）、SignalR、Microsoft.Extensions.AI、Serilog |
 | 接口契约 | OpenAPI（NSwag）→ 生成 TypeScript 客户端 `@ainative/api-client`，三端共用 |
 | Web | Next.js 16、React 19、Tailwind CSS 4、shadcn/ui（Radix）、TanStack Query |
 | 桌面 | Tauri 2（Rust），内嵌 Web 的静态导出 |
@@ -35,7 +35,7 @@
 
 ## 快速开始
 
-前置条件：.NET 10 SDK、Node.js 24 与 pnpm 12（`corepack enable`）、Docker。桌面端另需 Rust 工具链；移动端需要 Expo Go 或开发构建。
+前置条件：.NET 11 SDK、Node.js 24 与 pnpm 12（`corepack enable`）、Docker。桌面端另需 Rust 工具链；移动端需要 Expo Go 或开发构建。
 
 ```bash
 pnpm install

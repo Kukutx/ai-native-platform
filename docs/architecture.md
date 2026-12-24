@@ -7,7 +7,7 @@
         \                  |                           /
          \______ @ainative/api-client（OpenAPI 生成 + SSE + SignalR）______/
                                    |
-                      ASP.NET Core API（.NET 10）  ←──  MCP 客户端（Claude Code 等）经 /mcp 接入
+                      ASP.NET Core API（.NET 11）  ←──  MCP 客户端（Claude Code 等）经 /mcp 接入
         HTTP 控制器 · SignalR 实时通道 · MCP 服务 · JWT / API 密钥认证 · ProblemDetails
                                    |
                  Application：命令/查询管道 · 权限 · 模块 · 平台动作
@@ -15,7 +15,7 @@
                                    |
      Infrastructure：EF Core + PostgreSQL · 唤醒队列 · 心跳调度器 · 工作流引擎 · 模型网关 · 向量化与混合检索
                                    |
-                PostgreSQL 17（pgvector）       模型：Claude / OpenAI 兼容 / 演示
+                PostgreSQL 19（pgvector）       模型：Claude / OpenAI 兼容 / 演示
 ```
 
 三端只依赖后端生成的 TypeScript 客户端，接口形状由 OpenAPI 文档唯一决定。

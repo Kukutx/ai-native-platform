@@ -28,10 +28,10 @@ minimumReleaseAgeExclude:
   - '@tauri-apps/cli-win32-x64-msvc@2.12.2'
   - '@tauri-apps/cli@2.12.2'
 
-# 全仓库只保留一份 React 类型：Web（React 19.3）和移动端（Expo 锁定的 React 19.2）共用一个 pnpm 仓库，
+# 全仓库只保留一份 React 类型：Web 和移动端（React 版本由 Expo 锁定）共用一个 pnpm 仓库，
 # 很多库的类型声明 import "react" 却不声明 @types/react，两份并存会在隐藏提升目录里互相污染。
 overrides:
-  '@types/react': 19.3.0
+  '@types/react': 19.3.4
   '@types/react-dom': 19.3.0
   # GHSA-rwwr-mcmf-whxp (plist < 5.0.1): simple-plist, which Expo's prebuild uses through xcode, asks for 3.x.
   # Remove once simple-plist accepts a fixed version.
