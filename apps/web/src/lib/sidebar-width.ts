@@ -14,7 +14,7 @@ export const SIDEBAR_KEYBOARD_STEP = 16;
 export const SIDEBAR_COLLAPSE_AT = (SIDEBAR_ICON_WIDTH + SIDEBAR_MIN_WIDTH) / 2;
 
 /** 松手前的速度（像素每秒）超过它算「甩」，不用拖过分界线也收起或展开。 */
-export const SIDEBAR_FLICK_SPEED = 700;
+export const SIDEBAR_FLICK_SPEED = 500;
 
 /** 拖过最大宽度以后还能被拉出去多少，松手弹回，让人感到到头了。 */
 const MAX_OVERSHOOT = 20;
