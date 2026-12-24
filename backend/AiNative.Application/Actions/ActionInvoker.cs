@@ -174,6 +174,19 @@ internal sealed class ActionInvoker(
             return new ActionInvocationResult(ActionInvocationStatus.NotFound, Error: $"动作 {key} 不存在或所属模块未启用。");
         }
 
+        using var span = Telemetry.StartAction(action.Key);
+        var result = await InvokeAsync(action, input, options, cancellationToken).ConfigureAwait(false);
+        span?.SetTag("ainative.action.status", result.Status.ToString());
+        if (result.Status is not (ActionInvocationStatus.Succeeded or ActionInvocationStatus.PendingApproval or ActionInvocationStatus.NeedsConfirmation))
+        {
+            span.Fail(result.Status.ToString());
+        }
+
+        return result;
+    }
+
+    private async Task<ActionInvocationResult> InvokeAsync(IPlatformAction action, JsonElement input, ActionInvocationOptions options, CancellationToken cancellationToken)
+    {
         if (!tenant.Can(action.RequiredFeature))
         {
             return new ActionInvocationResult(ActionInvocationStatus.Forbidden, Error: $"缺少权限 {action.RequiredFeature}。");
@@ -262,7 +275,7 @@ internal sealed class ActionInvoker(
         }
         catch (Exception ex) when (ex is AppException or DomainException)
         {
-            logger.LogInformation("Action {ActionKey} rejected: {Message}", key, ex.Message);
+            logger.LogInformation("Action {ActionKey} rejected: {Message}", action.Key, ex.Message);
             return new ActionInvocationResult(ActionInvocationStatus.Failed, Error: ex.Message);
         }
     }

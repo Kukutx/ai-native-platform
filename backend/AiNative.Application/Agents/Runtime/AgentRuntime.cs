@@ -51,6 +51,7 @@ internal sealed class AgentRuntime(
             ? await db.WakeupRequests.FirstOrDefaultAsync(w => w.Id == wakeupId, cancellationToken).ConfigureAwait(false)
             : null;
         var recorder = new RunRecorder(db, notifier, run, logger);
+        using var span = Telemetry.StartAgentRun(tenantId, agent.Id, runId);
 
         // 以智能体本人的身份与权限运行；所有工具调用的权限检查都基于这里。
         tenant.Enter(tenantId, Actor.ForAgent(agent.Id), agent.Permissions);
@@ -119,6 +120,11 @@ internal sealed class AgentRuntime(
             logger.LogError(ex, "Agent run {RunId} failed", runId);
             outcome = RunStatus.Failed;
             error = ex.Message;
+        }
+
+        if (outcome != RunStatus.Succeeded)
+        {
+            span.Fail(outcome.ToString());
         }
 
         await FinishAsync(tenantId, agent, run, wakeup, recorder, outcome, error, budgetExhausted).ConfigureAwait(false);
