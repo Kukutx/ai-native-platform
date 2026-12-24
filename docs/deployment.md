@@ -44,7 +44,7 @@ openssl rand -base64 48   # 令牌签名密钥
 | `ConnectionStrings__Postgres` | 数据库连接字符串。Compose 里已按 `POSTGRES_PASSWORD` 拼好。 |
 | `Database__MigrateOnStartup` | 启动时自动迁移数据库。开发环境默认开，其他环境默认关；示例 Compose 里打开。 |
 | `ANTHROPIC_API_KEY` | Claude 的密钥。不配置任何模型时使用内置演示模型。 |
-| `Ai__Providers__<名称>__Kind` / `__BaseUrl` / `__ApiKey` / `__Models__0` | 增加模型供应商。`Kind` 为 `anthropic` 或 `openai`（OpenAI 及兼容端点，如 DeepSeek、通义、Ollama、vLLM）。`anthropic` 也可以设 `BaseUrl`，经由企业网关或代理访问 Claude（例如 `Ai__Providers__anthropic__BaseUrl`）。容器里连宿主机上的 Ollama 见下文。 |
+| `Ai__Providers__<名称>__Kind` / `__BaseUrl` / `__ApiKey` / `__Models__0` | 增加模型供应商。`Kind` 为 `anthropic` 或 `openai`（OpenAI 及兼容端点，如 DeepSeek、通义、Ollama、vLLM）。`anthropic` 也可以设 `BaseUrl`，经由企业网关或代理访问 Claude（例如 `Ai__Providers__anthropic__BaseUrl`）；网关不认识提示缓存和推理绑定设置、请求都返回 400 时，加 `__ClaudeExtensions=false`。容器里连宿主机上的 Ollama 见下文。 |
 | `Ai__DefaultProvider` / `Ai__DefaultModel` | 新智能体和对话的默认模型。 |
 | `Ai__Providers__<名称>__Fallbacks__0__Provider` / `__Model` | 这个供应商的模型出错（限流、欠费、故障）或迟迟没有回应时，按顺序改用的供应商和模型，默认没有。对话和资料会发给备用的供应商，只想用本地模型的不要配。 |
 | `Ai__FallbackAfter` | 模型多久没有任何回应就改用备用模型，默认 `00:02:00`，`0` 为不限。要比 `Workflows__LlmTimeout` 短，否则工作流先超时。 |
@@ -53,7 +53,7 @@ openssl rand -base64 48   # 令牌签名密钥
 | `Ai__Embeddings__RequestDimensions` | 请求时要求模型输出的维度，只有部分模型支持（例如 OpenAI `text-embedding-3` 系列），默认不传。无论模型输出多少维，入库前都统一到 1024 维。 |
 | `Ai__Embeddings__BatchSize` | 每次请求向量化的片段数，默认 64。服务对单次请求的条数有限制时调小。 |
 | `Ai__Embeddings__MaxDistance` | 向量检索的相关性门槛（余弦距离，0 最相似），默认 `0.8`。不同模型的距离分布不同，检索结果里不相关的内容偏多时调小。 |
-| `Ai__Pricing__<模型>__InputPerMillion` / `__OutputPerMillion` | 自定义模型单价（美元 / 百万 token），用于预算和用量统计。内置了 Claude 各模型的单价；其他模型不配单价时花费按 0 记，月度预算对它不起作用，启动日志会逐个提醒。免费的本地模型把单价配成 0 即可消除提醒。 |
+| `Ai__Pricing__<模型>__InputPerMillion` / `__OutputPerMillion` | 自定义模型单价（美元 / 百万 token），用于预算和用量统计。内置了 Claude 各模型的单价；其他模型不配单价时花费按 0 记，月度预算对它不起作用，启动日志会逐个提醒。免费的本地模型把单价配成 0 即可消除提醒。读取提示缓存另有价格的加 `__CachedInputPerMillion`；输入很长时涨价的加 `__LongPromptTokens`（超过多少 token）和 `__LongPromptFactor`（乘以几）。 |
 | `Scheduler__MaxConcurrentRuns` | 每个实例同时执行的智能体数量上限，默认 4。 |
 | `Scheduler__Enabled` / `Workflows__Enabled` | 本实例是否执行智能体 / 工作流，默认都是 `true`。多实例部署时可以让部分实例只承担接口流量。 |
 | `Scheduler__PollInterval` | 没有唤醒信号时的兜底轮询间隔，默认 `00:00:10`。 |
@@ -197,7 +197,7 @@ cd deploy
 docker compose up -d --build
 ```
 
-新镜像启动时自动迁移数据库。升级前建议先备份。
+新镜像启动时自动迁移数据库。升级前建议先备份。个别版本要重写整张表（例如 2026-12 的对话消息表），消息有几百万条时要等几分钟，期间对话会卡住，请在空闲时升级。
 
 ### 从 PostgreSQL 17 换到 19
 

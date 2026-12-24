@@ -14,6 +14,11 @@ public sealed class Conversation : TenantEntity
     public string Title { get; set; } = "新对话";
 
     public DateTimeOffset LastMessageAt { get; set; }
+
+    /// <summary>
+    /// 带给模型的历史从哪个序号开始，之前的只在界面上显示。
+    /// </summary>
+    public int HistoryFromSeq { get; set; }
 }
 
 /// <summary>

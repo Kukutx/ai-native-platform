@@ -7,6 +7,7 @@ using AiNative.Domain.Agents;
 using AiNative.Domain.Workflows;
 using AiNative.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
 
 namespace AiNative.IntegrationTests;
 
@@ -25,6 +26,34 @@ public sealed class ModelFallbackTests(PostgresFixture postgres) : IntegrationTe
         [$"Ai:Providers:{Spare}:Kind"] = ApiFactory.Provider,
         [$"Ai:Pricing:{SpareModel}:InputPerMillion"] = "30",
     };
+
+    [Fact]
+    public async Task A_refused_model_step_fails_instead_of_passing_on_an_empty_answer()
+    {
+        Factory.Script.Handler = (_, _) =>
+        {
+            var refused = ScriptedModel.Reply(string.Empty);
+            refused.FinishReason = ChatFinishReason.ContentFilter;
+            return Task.FromResult(refused);
+        };
+        var auth = await RegisterAsync();
+        using var client = Client(auth.AccessToken);
+        var workflow = await PostAsync<WorkflowDto>(client, "/api/workflows", new SaveWorkflowRequest
+        {
+            Name = "总结",
+            Trigger = new WorkflowTriggerDto { Kind = WorkflowTriggerKind.Manual },
+            Steps = [new WorkflowStep { Key = "sum", Name = "总结", Kind = WorkflowStepKind.Llm, Prompt = "总结一下" }],
+        });
+
+        var started = await PostAsync<WorkflowRunSummaryDto>(client, $"/api/workflows/{workflow.Id}/runs", new StartWorkflowRunRequest());
+        var finished = await EventuallyAsync(
+            () => GetAsync<WorkflowRunDto>(client, $"/api/workflows/runs/{started.Id}"),
+            r => r.Summary.Status is WorkflowRunStatus.Succeeded or WorkflowRunStatus.Failed);
+
+        finished.Summary.Status.Should().Be(WorkflowRunStatus.Failed);
+        finished.StepRuns.Should().ContainSingle().Which.Error.Should().Contain("拒绝了");
+        (await WithDbAsync(db => db.CostEvents.IgnoreQueryFilters().CountAsync(Ct))).Should().Be(1, "被拒绝的那次也算用量");
+    }
 
     [Fact]
     public async Task Agents_chat_and_workflows_go_on_with_the_spare_model_and_its_price()

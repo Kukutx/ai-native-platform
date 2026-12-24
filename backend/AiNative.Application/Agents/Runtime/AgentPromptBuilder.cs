@@ -38,8 +38,10 @@ internal sealed class AgentPromptBuilder(
     {
         var tenantName = await db.Tenants.AsNoTracking().Where(t => t.Id == agent.TenantId).Select(t => t.Name)
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        // 顺序固定、不写会变的状态：对话的每一轮都重新生成这段，内容要和上一轮一样（见 TimedMessage）。
         var team = await db.Agents.AsNoTracking().Where(a => a.Status != AgentStatus.Terminated)
-            .Select(a => new { a.Id, a.Name, a.Title, a.Status, a.ReportsToId })
+            .OrderBy(a => a.Name).ThenBy(a => a.Id)
+            .Select(a => new { a.Id, a.Name, a.Title, a.ReportsToId })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var manager = team.FirstOrDefault(a => a.Id == agent.ReportsToId);
         var reports = team.Where(a => a.ReportsToId == agent.Id).ToList();
@@ -62,7 +64,7 @@ internal sealed class AgentPromptBuilder(
             sb.AppendLine("- 直接下属：");
             foreach (var r in reports)
             {
-                sb.AppendLine(CultureInfo.InvariantCulture, $"  - {r.Name}（{r.Title}，id {r.Id}，状态 {r.Status}）");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"  - {r.Name}（{r.Title}，id {r.Id}）");
             }
         }
 
@@ -175,6 +177,18 @@ internal sealed class AgentPromptBuilder(
         }
 
         await AppendLedProjectsAsync(sb, agent, today, cancellationToken).ConfigureAwait(false);
+
+        var reports = await db.Agents.AsNoTracking().Where(a => a.ReportsToId == agent.Id && a.Status != AgentStatus.Terminated)
+            .OrderBy(a => a.Name).ThenBy(a => a.Id).Select(a => new { a.Name, a.Status })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (reports.Count > 0)
+        {
+            sb.AppendLine().AppendLine("## 直接下属的状态");
+            foreach (var r in reports)
+            {
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- {r.Name}：{r.Status}");
+            }
+        }
 
         var pending = await db.Approvals.AsNoTracking()
             .Where(a => a.RequestedBy.Kind == Domain.Common.ActorKind.Agent && a.RequestedBy.Id == agent.Id && a.Status == ApprovalStatus.Pending)

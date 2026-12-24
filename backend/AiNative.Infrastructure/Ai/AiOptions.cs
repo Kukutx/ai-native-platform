@@ -6,7 +6,7 @@ public sealed class AiOptions
 
     public string DefaultProvider { get; set; } = "anthropic";
 
-    public string DefaultModel { get; set; } = "claude-opus-5-5";
+    public string DefaultModel { get; set; } = "claude-opus-5-6";
 
     /// <summary>
     /// 提供方名称 → 配置。名称由使用者自定（例如 "anthropic"、"deepseek"、"ollama"），Kind 决定协议。
@@ -69,6 +69,12 @@ public sealed class ModelProviderOptions
 
     public string? BaseUrl { get; set; }
 
+    /// <summary>
+    /// 请求 Claude 模型时使用提示缓存，并在对话前文有改动时丢掉对不上的推理。经由不认识这两项设置的企业网关访问时关掉；
+    /// 关掉后，较新的 Claude 在前文有改动（例如确认了高风险操作）的对话里会拒绝之后的消息。
+    /// </summary>
+    public bool ClaudeExtensions { get; set; } = true;
+
     public List<string> Models { get; set; } = [];
 
     /// <summary>
@@ -90,4 +96,16 @@ public sealed class ModelPrice
     public decimal InputPerMillion { get; set; }
 
     public decimal OutputPerMillion { get; set; }
+
+    /// <summary>
+    /// 从提示缓存读取的输入的单价，不填按普通输入算。
+    /// </summary>
+    public decimal? CachedInputPerMillion { get; set; }
+
+    /// <summary>
+    /// 有的模型对长输入另定价：输入超过这么多 token 的请求，各项单价都乘以 <see cref="LongPromptFactor"/>。不填为没有。
+    /// </summary>
+    public long? LongPromptTokens { get; set; }
+
+    public decimal LongPromptFactor { get; set; } = 1m;
 }
