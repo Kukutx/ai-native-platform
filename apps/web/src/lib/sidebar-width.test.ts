@@ -27,7 +27,7 @@ test('指针停在分界线附近抖动时，侧栏不来回跳', () => {
   let open = true;
   let changes = 0;
   for (const width of [SIDEBAR_COLLAPSE_AT, SIDEBAR_COLLAPSE_AT - 1, SIDEBAR_COLLAPSE_AT + 1, SIDEBAR_COLLAPSE_AT - 1, SIDEBAR_COLLAPSE_AT + 3]) {
-    const next = dragSidebar(width, open).open;
+    const next: boolean = dragSidebar(width, open).open;
     changes += next === open ? 0 : 1;
     open = next;
   }
