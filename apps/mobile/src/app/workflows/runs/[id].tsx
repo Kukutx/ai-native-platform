@@ -48,6 +48,7 @@ export default function WorkflowRunScreen() {
         {summary.finishedAt ? ` → ${formatTime(summary.finishedAt)}` : ''}
       </Muted>
       {summary.error ? <Text style={{ color: p.danger, lineHeight: 21 }}>{summary.error}</Text> : null}
+      {summary.contentHidden ? <Muted>用到了限制访问的业务对象，你没有查看它的权限，所以只显示各步骤的状态。</Muted> : null}
 
       {summary.status === 'waiting' && run.waitingApprovalId ? (
         <Button title='等待审批，去处理' variant='outline' onPress={() => router.push('/approvals')} />
@@ -60,7 +61,7 @@ export default function WorkflowRunScreen() {
         />
       ) : null}
 
-      {rowsFor(run.steps, (i) => `${i}`, stepRuns, 0).map((row) =>
+      {rowsFor(run.steps, (i) => `${i}`, stepRuns, 0, summary.contentHidden).map((row) =>
         row.kind === 'item' ? (
           <Text key={row.key} style={{ color: p.muted, marginLeft: row.depth * 14, fontWeight: '600' }} numberOfLines={1}>
             第 {row.number} 项 · {row.preview}
@@ -96,12 +97,12 @@ type Row =
   | { kind: 'item'; key: string; depth: number; number: number; preview: string };
 
 /** 把嵌套的步骤摊平成带缩进的行：分支只展开走到的那一支，遍历按项展开已开始的项。 */
-function rowsFor(steps: WorkflowStep[], pathOf: (index: number) => string, stepRuns: Map<string, WorkflowRunStepDto>, depth: number): Row[] {
+function rowsFor(steps: WorkflowStep[], pathOf: (index: number) => string, stepRuns: Map<string, WorkflowRunStepDto>, depth: number, hidden = false): Row[] {
   return steps.flatMap((step, index): Row[] => {
     const path = pathOf(index);
     const stepRun = stepRuns.get(path);
     const rows: Row[] = [];
-    if (step.kind === 'branch' && stepRun) {
+    if (step.kind === 'branch' && stepRun && !hidden) {
       const chosen = typeof stepRun.input?.branch === 'number' ? (stepRun.input.branch as number) : -1;
       const branch = chosen >= 0 ? step.branches?.[chosen] : undefined;
       rows.push({ kind: 'step', key: path, depth, number: index + 1, step, stepRun, note: branch ? `走了「${branch.name}」` : stepRun.status === 'succeeded' ? '没有成立的分支' : undefined });
@@ -112,7 +113,7 @@ function rowsFor(steps: WorkflowStep[], pathOf: (index: number) => string, stepR
       return rows;
     }
 
-    if (step.kind === 'for_each' && stepRun) {
+    if (step.kind === 'for_each' && stepRun && !hidden) {
       const items = Array.isArray(stepRun.input?.items) ? (stepRun.input.items as unknown[]) : [];
       rows.push({ kind: 'step', key: path, depth, number: index + 1, step, stepRun, note: `共 ${items.length} 项` });
       items.forEach((item, i) => {

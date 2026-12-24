@@ -39,6 +39,9 @@ const invalidation: Record<string, (id: string) => readonly (readonly unknown[])
   crm_activity: () => [['crm']],
   crm_stage: () => [['crm']],
   crm_field: () => [['crm']],
+  // 手机端还没有业务对象的页面，只有审批、对话会提到它们的记录。
+  object_definition: () => [],
+  object_record: () => [],
   erp_product: () => [['erp']],
   erp_warehouse: () => [['erp']],
   erp_stock: () => [['erp']],

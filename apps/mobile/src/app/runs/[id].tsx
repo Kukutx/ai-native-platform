@@ -135,7 +135,9 @@ export default function RunScreen() {
       ) : null}
 
       <Text style={[styles.section, { color: p.text }]}>过程</Text>
-      {events.length || live.text ? (
+      {run.contentHidden ? (
+        <Muted>这次执行用到了限制访问的业务对象，你没有查看它的权限，所以只显示概览。</Muted>
+      ) : events.length || live.text ? (
         <RunTimeline
           events={events}
           liveText={active ? live.text : undefined}

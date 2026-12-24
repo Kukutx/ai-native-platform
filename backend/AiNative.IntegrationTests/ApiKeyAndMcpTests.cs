@@ -6,6 +6,7 @@ using AiNative.Application.Common;
 using AiNative.Contracts.Agents;
 using AiNative.Contracts.Common;
 using AiNative.Contracts.Knowledge;
+using AiNative.Contracts.Objects;
 using AiNative.Contracts.Platform;
 using AiNative.Contracts.Work;
 using AiNative.IntegrationTests.Infrastructure;
@@ -154,5 +155,22 @@ public sealed class ApiKeyAndMcpTests(PostgresFixture postgres) : IntegrationTes
         var text = result.Content.OfType<TextContentBlock>().Single().Text;
         using var document = JsonDocument.Parse(text);
         return document.RootElement.GetProperty("output").Clone();
+    }
+
+    [Fact]
+    public async Task Read_only_keys_see_restricted_objects_exactly_when_their_owner_does()
+    {
+        using var owner = Client((await RegisterAsync()).AccessToken);
+        await PostAsync<ObjectDefinitionDto>(owner, "/api/objects/definitions", new SaveObjectDefinitionRequest { Key = "salary", Name = "薪资", Restricted = true, Fields = [] });
+        var member = (await GetAsync<List<RoleDto>>(owner, "/api/roles")).Single(r => r.Key == "member");
+        using var other = Client(await AddMemberAsync(owner, "member@example.com", member.Id));
+
+        foreach (var (person, count) in new[] { (owner, 1), (other, 0) })
+        {
+            using var viaKey = Client((await PostAsync<CreatedApiKeyDto>(person, "/api/api-keys", new CreateApiKeyRequest { Name = "只读", ReadOnly = true })).Token);
+            (await GetAsync<List<ObjectDefinitionDto>>(viaKey, "/api/objects/definitions")).Should().HaveCount(count);
+            var write = await viaKey.PostAsJsonAsync("/api/objects/salary/records", new SaveObjectRecordRequest { Title = "x", Values = new Dictionary<string, JsonElement>() }, PlatformJson.Options, Ct);
+            write.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
     }
 }

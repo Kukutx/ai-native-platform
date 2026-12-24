@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AiNative.Contracts.Common;
+using AiNative.Domain.Common;
 using AiNative.Domain.Crm;
 
 namespace AiNative.Contracts.Crm;
@@ -262,7 +263,7 @@ public sealed record CrmFieldDto(
     CrmRecordType RecordType,
     string Key,
     string Label,
-    CrmFieldType Type,
+    CustomFieldType Type,
     IReadOnlyList<string> Options,
     bool Required,
     int Position,
@@ -282,7 +283,7 @@ public sealed record SaveCrmFieldRequest
     /// <summary>
     /// 创建后不能修改。
     /// </summary>
-    public CrmFieldType Type { get; init; }
+    public CustomFieldType Type { get; init; }
 
     /// <summary>
     /// 单选、多选的选项。

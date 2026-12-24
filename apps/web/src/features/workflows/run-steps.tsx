@@ -115,8 +115,8 @@ function StepRunList({
                 {step.kind === 'http' && typeof stepRun.output?.status === 'number' ? <p className='text-sm'>HTTP {stepRun.output.status}</p> : null}
                 {step.kind !== 'for_each' ? <Json label='输入' value={stepRun.input} /> : null}
                 {step.kind !== 'for_each' && step.kind !== 'branch' ? <Json label='输出' value={stepRun.output} /> : null}
-                {step.kind === 'branch' ? <BranchRun run={run} step={step} stepRun={stepRun} path={path} byPath={byPath} finished={finished} /> : null}
-                {step.kind === 'for_each' ? <LoopRun run={run} step={step} stepRun={stepRun} path={path} byPath={byPath} finished={finished} /> : null}
+                {step.kind === 'branch' && !run.summary.contentHidden ? <BranchRun run={run} step={step} stepRun={stepRun} path={path} byPath={byPath} finished={finished} /> : null}
+                {step.kind === 'for_each' && !run.summary.contentHidden ? <LoopRun run={run} step={step} stepRun={stepRun} path={path} byPath={byPath} finished={finished} /> : null}
               </div>
             ) : null}
           </li>

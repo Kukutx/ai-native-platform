@@ -51,6 +51,22 @@ public sealed class ActionToolset
     }
 
     /// <summary>
+    /// 工具调用的参数涉及哪些限制访问的内容。只有声明了会涉及的动作才查。
+    /// </summary>
+    public static async Task<IReadOnlyCollection<string>> GetInputRestrictionsAsync(
+        ITenantScopeFactory scopes,
+        Guid tenantId,
+        Actor actor,
+        IEnumerable<string> features,
+        IPlatformAction action,
+        IDictionary<string, object?>? arguments,
+        CancellationToken cancellationToken)
+        => action is IRestrictableAction && arguments is not null
+            ? await scopes.RunAsync(tenantId, actor, features, services => services.GetRequiredService<IActionInvoker>()
+                .GetInputRestrictionsAsync(action.Key, JsonSerializer.SerializeToElement(arguments, AIJsonUtilities.DefaultOptions), cancellationToken)).ConfigureAwait(false)
+            : [];
+
+    /// <summary>
     /// 回传给模型的工具结果的字符数上限（约 8 千到 3 万个 token）。超过时只给开头一段并提示缩小范围，
     /// 避免一次查询把上下文撑满、费用失控。
     /// </summary>

@@ -14,7 +14,15 @@ public interface IPlatformEvents
     /// <param name="eventType">事件键，必须是某个模块声明过的事件。</param>
     /// <param name="subjectId">事件主体（例如任务、审批的 ID），用于唤醒正在等它的工作流运行。</param>
     /// <param name="payload">载荷工厂：只有确实有工作流订阅时才会调用，避免无谓的查询。</param>
-    Task PublishAsync(string eventType, Guid subjectId, Func<Task<object>> payload, CancellationToken cancellationToken = default);
+    Task PublishAsync(string eventType, Guid subjectId, Func<Task<object>> payload, CancellationToken cancellationToken = default)
+        => PublishAsync(eventType, subjectId, payload, requiredFeature: null, cancellationToken);
+
+    /// <param name="requiredFeature">
+    /// 除事件声明的权限外，订阅它的工作流所有者还必须拥有的权限。用于同一种事件里有的主体限制访问的情况，
+    /// 触发的运行也只有拥有它的人能看内容。
+    /// </param>
+    /// <inheritdoc cref="PublishAsync(string, Guid, Func{Task{object}}, CancellationToken)"/>
+    Task PublishAsync(string eventType, Guid subjectId, Func<Task<object>> payload, string? requiredFeature, CancellationToken cancellationToken);
 }
 
 /// <summary>

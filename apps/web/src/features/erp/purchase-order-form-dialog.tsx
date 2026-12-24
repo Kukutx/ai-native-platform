@@ -137,7 +137,7 @@ function PurchaseOrderForm({
         <Button type='button' variant='outline' onClick={onClose}>
           取消
         </Button>
-        <Button type='submit' disabled={save.isPending || !supplier || !lines.length}>
+        <Button type='submit' disabled={save.isPending || edit.conflict || !supplier || !lines.length}>
           {order ? '保存' : '保存草稿'}
         </Button>
       </DialogFooter>

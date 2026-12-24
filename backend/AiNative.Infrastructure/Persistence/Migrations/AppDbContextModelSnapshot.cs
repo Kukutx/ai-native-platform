@@ -18,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224083819_ChatHistoryAsSent";
+    public override string LastMigrationId => "20261224140443_BusinessObjects";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -186,6 +186,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)")
                     .HasColumnName("provider");
+
+                b.Property<List<string>>("RestrictedTo")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text[]")
+                    .HasColumnName("restricted_to")
+                    .HasDefaultValueSql("'{}'::text[]");
 
                 b.Property<DateTimeOffset?>("StartedAt")
                     .HasColumnType("timestamp with time zone")
@@ -497,6 +504,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("LastMessageAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("last_message_at");
+
+                b.Property<List<string>>("RestrictedTo")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text[]")
+                    .HasColumnName("restricted_to")
+                    .HasDefaultValueSql("'{}'::text[]");
 
                 b.Property<Guid>("TenantId")
                     .HasColumnType("uuid")
@@ -1911,6 +1925,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("rationale");
 
+                b.Property<List<string>>("RestrictedTo")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text[]")
+                    .HasColumnName("restricted_to")
+                    .HasDefaultValueSql("'{}'::text[]");
+
                 b.Property<string>("ResultJson")
                     .HasColumnType("jsonb")
                     .HasColumnName("result_json");
@@ -2778,6 +2799,199 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("tenant_modules");
             });
 
+        modelBuilder.Entity("AiNative.Domain.Objects.ObjectDefinition", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("description");
+
+                b.Property<string>("Fields")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("fields");
+
+                b.Property<string>("Icon")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("icon");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("key");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("name");
+
+                b.Property<string>("NumberPrefix")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("number_prefix");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<bool>("Restricted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("restricted");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("tenant_id");
+
+                b.Property<string>("TitleLabel")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("title_label");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_object_definitions");
+
+                b.HasIndex("TenantId", "Key")
+                    .IsUnique()
+                    .HasDatabaseName("ix_object_definitions_tenant_id_key");
+
+                b.ToTable("object_definitions");
+            });
+
+        modelBuilder.Entity("AiNative.Domain.Objects.ObjectRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("FieldValues")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("field_values")
+                    .HasDefaultValueSql("'{}'::jsonb");
+
+                b.Property<Guid>("ObjectId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("object_id");
+
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("tenant_id");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("title");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "CreatedBy", "AiNative.Domain.Objects.ObjectRecord.CreatedBy#Actor", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<Guid?>("Id")
+                            .HasColumnType("uuid")
+                            .HasColumnName("created_by_id");
+
+                        b1.Property<string>("Kind")
+                            .IsRequired()
+                            .HasMaxLength(32)
+                            .HasColumnType("character varying(32)")
+                            .HasColumnName("created_by_kind");
+                    });
+
+                b.HasKey("Id")
+                    .HasName("pk_object_records");
+
+                var index = b.HasIndex("FieldValues")
+                    .HasDatabaseName("ix_object_records_field_values");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "jsonb_path_ops" });
+
+                var index0 = b.HasIndex("SearchText")
+                    .HasDatabaseName("ix_object_records_search_text");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index0, "gin");
+                NpgsqlIndexBuilderExtensions.HasOperators(index0, new[] { "gin_trgm_ops" });
+
+                b.HasIndex("TenantId")
+                    .HasDatabaseName("ix_object_records_tenant_id");
+
+                b.HasIndex("ObjectId", "CreatedAt")
+                    .HasDatabaseName("ix_object_records_object_id_created_at");
+
+                b.ToTable("object_records");
+            });
+
+        modelBuilder.Entity("AiNative.Domain.Objects.RetiredObjectKey", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("key");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("tenant_id");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_retired_object_keys");
+
+                b.HasIndex("TenantId", "Key")
+                    .IsUnique()
+                    .HasDatabaseName("ix_retired_object_keys_tenant_id_key");
+
+                b.ToTable("retired_object_keys");
+            });
+
         modelBuilder.Entity("AiNative.Domain.Projects.Project", b =>
             {
                 b.Property<Guid>("Id")
@@ -3526,6 +3740,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("ParentRunId")
                     .HasColumnType("uuid")
                     .HasColumnName("parent_run_id");
+
+                b.Property<List<string>>("RestrictedTo")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text[]")
+                    .HasColumnName("restricted_to")
+                    .HasDefaultValueSql("'{}'::text[]");
 
                 b.Property<DateTimeOffset?>("ResumeAt")
                     .HasColumnType("timestamp with time zone")
@@ -4485,6 +4706,43 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_tenant_modules_tenants_tenant_id");
+            });
+
+        modelBuilder.Entity("AiNative.Domain.Objects.ObjectDefinition", b =>
+            {
+                b.HasOne("AiNative.Domain.Tenancy.Tenant", null)
+                    .WithMany()
+                    .HasForeignKey("TenantId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_object_definitions_tenants_tenant_id");
+            });
+
+        modelBuilder.Entity("AiNative.Domain.Objects.ObjectRecord", b =>
+            {
+                b.HasOne("AiNative.Domain.Objects.ObjectDefinition", null)
+                    .WithMany()
+                    .HasForeignKey("ObjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_object_records_object_definitions_object_id");
+
+                b.HasOne("AiNative.Domain.Tenancy.Tenant", null)
+                    .WithMany()
+                    .HasForeignKey("TenantId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_object_records_tenants_tenant_id");
+            });
+
+        modelBuilder.Entity("AiNative.Domain.Objects.RetiredObjectKey", b =>
+            {
+                b.HasOne("AiNative.Domain.Tenancy.Tenant", null)
+                    .WithMany()
+                    .HasForeignKey("TenantId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_retired_object_keys_tenants_tenant_id");
             });
 
         modelBuilder.Entity("AiNative.Domain.Projects.Project", b =>

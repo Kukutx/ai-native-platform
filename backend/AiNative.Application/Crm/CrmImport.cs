@@ -2,10 +2,12 @@ using System.Text.Json;
 using AiNative.Application.Abstractions;
 using AiNative.Application.Access;
 using AiNative.Application.Common;
+using AiNative.Application.CustomFields;
 using AiNative.Application.Files;
 using AiNative.Application.Realtime;
 using AiNative.Application.Tenancy;
 using AiNative.Contracts.Crm;
+using AiNative.Domain.Common;
 using AiNative.Domain.Crm;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -143,11 +145,11 @@ public static class CrmImportTargets
 
     private static string? Hint(CrmFieldDefinition field) => field.Type switch
     {
-        CrmFieldType.Number => "数字",
-        CrmFieldType.Date => "日期，例如 2026-10-12",
-        CrmFieldType.Select => "可选：" + Options(field),
-        CrmFieldType.MultiSelect => "可多选，用逗号分隔：" + Options(field),
-        CrmFieldType.Checkbox => "填“是”或“否”",
+        CustomFieldType.Number => "数字",
+        CustomFieldType.Date => "日期，例如 2026-10-12",
+        CustomFieldType.Select => "可选：" + Options(field),
+        CustomFieldType.MultiSelect => "可多选，用逗号分隔：" + Options(field),
+        CustomFieldType.Checkbox => "填“是”或“否”",
         _ => null,
     };
 
@@ -628,12 +630,12 @@ internal sealed class CrmImportHandlers(
     }
 
     private static List<string> Tags(ImportRow row, IEnumerable<string> current)
-        => CrmRecords.NormalizeTags(row.Get("tags") is { } text ? current.Concat(CrmRecords.SplitList(text)) : current);
+        => CrmRecords.NormalizeTags(row.Get("tags") is { } text ? current.Concat(CustomFieldValues.SplitList(text)) : current);
 
     private static Dictionary<string, JsonElement> CustomValues(IReadOnlyList<CrmFieldDefinition> fields, Dictionary<string, JsonElement>? current, ImportRow row, List<string> errors)
     {
         var fieldErrors = new Dictionary<string, string>(StringComparer.Ordinal);
-        var values = CrmFieldValues.Merge(fields, current, row.Custom, fieldErrors);
+        var values = CustomFieldValues.Merge(fields, current, row.Custom, fieldErrors);
         errors.AddRange(fieldErrors.Values);
         return values;
     }

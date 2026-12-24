@@ -18,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InfoRow } from '@/components/app/info-row';
+import { RelatedRecords } from '@/features/objects/related-records';
 import { encodeActor } from '@/features/projects/actor-select';
 import { GanttChart } from '@/features/projects/gantt-chart';
 import { MemberDialog } from '@/features/projects/member-dialog';
@@ -334,6 +335,7 @@ function ProjectDetail() {
                   )}
                 </CardContent>
               </Card>
+              <RelatedRecords target='project' id={project.id} name={project.name} />
             </div>
           </div>
         </TabsContent>

@@ -27,6 +27,9 @@ import {
   MemoriesClient,
   ModelsClient,
   ModulesClient,
+  ObjectDefinitionsClient,
+  ObjectLinksClient,
+  ObjectRecordsClient,
   OrganizationsClient,
   ProjectsClient,
   RolesClient,
@@ -106,6 +109,11 @@ export function createApi(config: ApiConfig) {
       stages: new CrmStagesClient(baseUrl, http),
       fields: new CrmFieldsClient(baseUrl, http),
       import: new CrmImportClient(baseUrl, http),
+    },
+    objects: {
+      definitions: new ObjectDefinitionsClient(baseUrl, http),
+      records: new ObjectRecordsClient(baseUrl, http),
+      links: new ObjectLinksClient(baseUrl, http),
     },
     erp: {
       products: new ErpProductsClient(baseUrl, http),

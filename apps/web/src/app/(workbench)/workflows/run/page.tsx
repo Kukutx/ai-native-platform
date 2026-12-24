@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DetailState } from '@/components/app/query-state';
+import { RestrictedNote } from '@/components/app/restricted-note';
 import { useConfirm } from '@/components/app/confirm-provider';
 import { useSession } from '@/components/app/session-provider';
 import { StatusBadge } from '@/components/app/status-badge';
@@ -70,7 +71,10 @@ function WorkflowRunDetail() {
           <CardHeader>
             <CardTitle>步骤</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className='space-y-5'>
+            {summary.contentHidden ? (
+              <RestrictedNote>这次运行用到了限制访问的业务对象，你没有查看它的权限，所以只显示各步骤的状态。</RestrictedNote>
+            ) : null}
             <RunSteps run={run} />
           </CardContent>
         </Card>
@@ -91,20 +95,22 @@ function WorkflowRunDetail() {
               {summary.error ? <p className='text-destructive pt-2 whitespace-pre-wrap'>{summary.error}</p> : null}
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>触发数据</CardTitle>
-            </CardHeader>
-            <CardContent className='grid gap-3'>
-              <pre className='bg-muted max-h-72 overflow-auto rounded-md p-3 font-mono text-xs'>{JSON.stringify(run.trigger ?? {}, null, 2)}</pre>
-              {run.input && Object.keys(run.input as object).length ? (
-                <>
-                  <p className='text-sm font-medium'>运行参数</p>
-                  <pre className='bg-muted max-h-72 overflow-auto rounded-md p-3 font-mono text-xs'>{JSON.stringify(run.input, null, 2)}</pre>
-                </>
-              ) : null}
-            </CardContent>
-          </Card>
+          {summary.contentHidden ? null : (
+            <Card>
+              <CardHeader>
+                <CardTitle>触发数据</CardTitle>
+              </CardHeader>
+              <CardContent className='grid gap-3'>
+                <pre className='bg-muted max-h-72 overflow-auto rounded-md p-3 font-mono text-xs'>{JSON.stringify(run.trigger ?? {}, null, 2)}</pre>
+                {run.input && Object.keys(run.input as object).length ? (
+                  <>
+                    <p className='text-sm font-medium'>运行参数</p>
+                    <pre className='bg-muted max-h-72 overflow-auto rounded-md p-3 font-mono text-xs'>{JSON.stringify(run.input, null, 2)}</pre>
+                  </>
+                ) : null}
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
     </div>

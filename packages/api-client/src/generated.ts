@@ -6066,6 +6066,618 @@ export class MemoriesClient {
     }
 }
 
+export class ObjectDefinitionsClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "http://localhost";
+    }
+
+    /**
+     * 自己能看到的业务对象，按显示顺序。withCounts 为 true 时附带每个对象的记录数。
+     * @param withCounts (optional) 
+     */
+    list(withCounts?: boolean | undefined, signal?: AbortSignal): Promise<ObjectDefinitionDto[]> {
+        let url_ = this.baseUrl + "/api/objects/definitions?";
+        if (withCounts === null)
+            throw new globalThis.Error("The parameter 'withCounts' cannot be null.");
+        else if (withCounts !== undefined)
+            url_ += "withCounts=" + encodeURIComponent("" + withCounts) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            signal,
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processList(_response);
+        });
+    }
+
+    protected processList(response: Response): Promise<ObjectDefinitionDto[]> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ObjectDefinitionDto[];
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ObjectDefinitionDto[]>(null as any);
+    }
+
+    create(request: SaveObjectDefinitionRequest, signal?: AbortSignal): Promise<ObjectDefinitionDto> {
+        let url_ = this.baseUrl + "/api/objects/definitions";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            signal,
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCreate(_response);
+        });
+    }
+
+    protected processCreate(response: Response): Promise<ObjectDefinitionDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ObjectDefinitionDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ObjectDefinitionDto>(null as any);
+    }
+
+    /**
+     * 用过的全部标识，包括看不到的和已经删除的；新建时据此挑一个没用过的。
+     */
+    keys(signal?: AbortSignal): Promise<string[]> {
+        let url_ = this.baseUrl + "/api/objects/definitions/keys";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            signal,
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processKeys(_response);
+        });
+    }
+
+    protected processKeys(response: Response): Promise<string[]> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string[];
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<string[]>(null as any);
+    }
+
+    /**
+     * 整体保存定义。没有提交的字段会被删除，记录里的值也一并清除。
+     */
+    update(id: string, request: SaveObjectDefinitionRequest, signal?: AbortSignal): Promise<ObjectDefinitionDto> {
+        let url_ = this.baseUrl + "/api/objects/definitions/{id}";
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "PUT",
+            signal,
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processUpdate(_response);
+        });
+    }
+
+    protected processUpdate(response: Response): Promise<ObjectDefinitionDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ObjectDefinitionDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ObjectDefinitionDto>(null as any);
+    }
+
+    /**
+     * 删除业务对象和它的全部记录。
+     */
+    delete(id: string, signal?: AbortSignal): Promise<void> {
+        let url_ = this.baseUrl + "/api/objects/definitions/{id}";
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "DELETE",
+            signal,
+            headers: {
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processDelete(_response);
+        });
+    }
+
+    protected processDelete(response: Response): Promise<void> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 204) {
+            return response.text().then((_responseText) => {
+            return;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<void>(null as any);
+    }
+
+    reorder(request: ReorderObjectDefinitionsRequest, signal?: AbortSignal): Promise<ObjectDefinitionDto[]> {
+        let url_ = this.baseUrl + "/api/objects/definitions/order";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "PUT",
+            signal,
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processReorder(_response);
+        });
+    }
+
+    protected processReorder(response: Response): Promise<ObjectDefinitionDto[]> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ObjectDefinitionDto[];
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ObjectDefinitionDto[]>(null as any);
+    }
+}
+
+export class ObjectRecordsClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "http://localhost";
+    }
+
+    /**
+     * 查询记录：关键字、按字段过滤和排序、分页。
+     */
+    query(objectKey: string, request: QueryObjectRecordsRequest, signal?: AbortSignal): Promise<PagedResultOfObjectRecordDto> {
+        let url_ = this.baseUrl + "/api/objects/{objectKey}/records/query";
+        if (objectKey === undefined || objectKey === null)
+            throw new globalThis.Error("The parameter 'objectKey' must be defined.");
+        url_ = url_.replace("{objectKey}", encodeURIComponent("" + objectKey));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            signal,
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processQuery(_response);
+        });
+    }
+
+    protected processQuery(response: Response): Promise<PagedResultOfObjectRecordDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as PagedResultOfObjectRecordDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<PagedResultOfObjectRecordDto>(null as any);
+    }
+
+    get(objectKey: string, id: string, signal?: AbortSignal): Promise<ObjectRecordDto> {
+        let url_ = this.baseUrl + "/api/objects/{objectKey}/records/{id}";
+        if (objectKey === undefined || objectKey === null)
+            throw new globalThis.Error("The parameter 'objectKey' must be defined.");
+        url_ = url_.replace("{objectKey}", encodeURIComponent("" + objectKey));
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            signal,
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGet(_response);
+        });
+    }
+
+    protected processGet(response: Response): Promise<ObjectRecordDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ObjectRecordDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ObjectRecordDto>(null as any);
+    }
+
+    /**
+     * 编辑记录，字段的值整体替换。
+     */
+    update(objectKey: string, id: string, request: SaveObjectRecordRequest, signal?: AbortSignal): Promise<ObjectRecordDto> {
+        let url_ = this.baseUrl + "/api/objects/{objectKey}/records/{id}";
+        if (objectKey === undefined || objectKey === null)
+            throw new globalThis.Error("The parameter 'objectKey' must be defined.");
+        url_ = url_.replace("{objectKey}", encodeURIComponent("" + objectKey));
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "PUT",
+            signal,
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processUpdate(_response);
+        });
+    }
+
+    protected processUpdate(response: Response): Promise<ObjectRecordDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ObjectRecordDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ObjectRecordDto>(null as any);
+    }
+
+    delete(objectKey: string, id: string, signal?: AbortSignal): Promise<void> {
+        let url_ = this.baseUrl + "/api/objects/{objectKey}/records/{id}";
+        if (objectKey === undefined || objectKey === null)
+            throw new globalThis.Error("The parameter 'objectKey' must be defined.");
+        url_ = url_.replace("{objectKey}", encodeURIComponent("" + objectKey));
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "DELETE",
+            signal,
+            headers: {
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processDelete(_response);
+        });
+    }
+
+    protected processDelete(response: Response): Promise<void> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 204) {
+            return response.text().then((_responseText) => {
+            return;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<void>(null as any);
+    }
+
+    create(objectKey: string, request: SaveObjectRecordRequest, signal?: AbortSignal): Promise<ObjectRecordDto> {
+        let url_ = this.baseUrl + "/api/objects/{objectKey}/records";
+        if (objectKey === undefined || objectKey === null)
+            throw new globalThis.Error("The parameter 'objectKey' must be defined.");
+        url_ = url_.replace("{objectKey}", encodeURIComponent("" + objectKey));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            signal,
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCreate(_response);
+        });
+    }
+
+    protected processCreate(response: Response): Promise<ObjectRecordDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ObjectRecordDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ObjectRecordDto>(null as any);
+    }
+}
+
+export class ObjectLinksClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "http://localhost";
+    }
+
+    /**
+     * 关联字段可以指向哪些记录。
+     */
+    targets(signal?: AbortSignal): Promise<ObjectLinkTargetDto[]> {
+        let url_ = this.baseUrl + "/api/objects/link-targets";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            signal,
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processTargets(_response);
+        });
+    }
+
+    protected processTargets(response: Response): Promise<ObjectLinkTargetDto[]> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ObjectLinkTargetDto[];
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ObjectLinkTargetDto[]>(null as any);
+    }
+
+    /**
+     * 填写关联字段时查找对方。
+     * @param target (optional) 
+     * @param search (optional) 
+     * @param limit (optional) 
+     */
+    search(target?: string | undefined, search?: string | null | undefined, limit?: number | undefined, signal?: AbortSignal): Promise<ObjectLinkOptionDto[]> {
+        let url_ = this.baseUrl + "/api/objects/links?";
+        if (target === null)
+            throw new globalThis.Error("The parameter 'target' cannot be null.");
+        else if (target !== undefined)
+            url_ += "target=" + encodeURIComponent("" + target) + "&";
+        if (search !== undefined && search !== null)
+            url_ += "search=" + encodeURIComponent("" + search) + "&";
+        if (limit === null)
+            throw new globalThis.Error("The parameter 'limit' cannot be null.");
+        else if (limit !== undefined)
+            url_ += "limit=" + encodeURIComponent("" + limit) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            signal,
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSearch(_response);
+        });
+    }
+
+    protected processSearch(response: Response): Promise<ObjectLinkOptionDto[]> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ObjectLinkOptionDto[];
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ObjectLinkOptionDto[]>(null as any);
+    }
+
+    /**
+     * 哪些业务对象的记录关联到了这条记录。
+     * @param target (optional) 
+     * @param id (optional) 
+     */
+    backlinks(target?: string | undefined, id?: string | undefined, signal?: AbortSignal): Promise<ObjectBacklinkDto[]> {
+        let url_ = this.baseUrl + "/api/objects/backlinks?";
+        if (target === null)
+            throw new globalThis.Error("The parameter 'target' cannot be null.");
+        else if (target !== undefined)
+            url_ += "target=" + encodeURIComponent("" + target) + "&";
+        if (id === null)
+            throw new globalThis.Error("The parameter 'id' cannot be null.");
+        else if (id !== undefined)
+            url_ += "id=" + encodeURIComponent("" + id) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            signal,
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processBacklinks(_response);
+        });
+    }
+
+    protected processBacklinks(response: Response): Promise<ObjectBacklinkDto[]> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ObjectBacklinkDto[];
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ObjectBacklinkDto[]>(null as any);
+    }
+}
+
 export class ProjectsClient {
     private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
     private baseUrl: string;
@@ -8002,6 +8614,7 @@ export interface ApprovalDto {
     result?: any | undefined;
     executionError?: string | undefined;
     createdAt: string;
+    contentHidden: boolean;
 }
 
 export type ApprovalStatus = "pending" | "approved" | "rejected";
@@ -8332,7 +8945,7 @@ export interface CrmFieldDto {
     recordType: CrmRecordType;
     key: string;
     label: string;
-    type: CrmFieldType;
+    type: CustomFieldType;
     options: string[];
     required: boolean;
     position: number;
@@ -8341,13 +8954,13 @@ export interface CrmFieldDto {
 
 export type CrmRecordType = "company" | "contact" | "deal";
 
-export type CrmFieldType = "text" | "number" | "date" | "select" | "multi_select" | "checkbox";
+export type CustomFieldType = "text" | "number" | "date" | "select" | "multi_select" | "checkbox" | "long_text" | "link";
 
 export interface SaveCrmFieldRequest {
     recordType?: CrmRecordType;
     key: string;
     label: string;
-    type?: CrmFieldType;
+    type?: CustomFieldType;
     options?: string[];
     required?: boolean;
     description?: string;
@@ -8893,6 +9506,134 @@ export interface CreateMemoryRequest {
     tags?: string[];
 }
 
+export interface ObjectDefinitionDto {
+    id: string;
+    key: string;
+    name: string;
+    description: string;
+    icon: string;
+    titleLabel: string;
+    numberPrefix: string;
+    restricted: boolean;
+    position: number;
+    fields: ObjectFieldDto[];
+    canManage: boolean;
+    recordCount?: number | undefined;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface ObjectFieldDto {
+    key: string;
+    label: string;
+    type: CustomFieldType;
+    options: string[];
+    required: boolean;
+    description: string;
+    linkTarget?: string | undefined;
+    showInList: boolean;
+}
+
+export interface SaveObjectDefinitionRequest {
+    key: string;
+    name: string;
+    description?: string;
+    icon?: string;
+    titleLabel?: string;
+    numberPrefix?: string;
+    restricted?: boolean | undefined;
+    fields: SaveObjectFieldItem[];
+    expectedUpdatedAt?: string | undefined;
+}
+
+export interface SaveObjectFieldItem {
+    key: string;
+    label: string;
+    type?: CustomFieldType;
+    options?: string[];
+    required?: boolean;
+    description?: string;
+    linkTarget?: string | undefined;
+    showInList?: boolean;
+}
+
+export interface ReorderObjectDefinitionsRequest {
+    ids: string[];
+}
+
+export interface PagedResultOfObjectRecordDto {
+    items: ObjectRecordDto[];
+    total: number;
+    page: number;
+    pageSize: number;
+}
+
+export interface ObjectRecordDto {
+    id: string;
+    objectKey: string;
+    title: string;
+    values: { [key: string]: any; };
+    links: { [key: string]: ObjectLinkDto; };
+    createdBy: ActorDto;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface ObjectLinkDto {
+    target: string;
+    id: string;
+    title?: string | undefined;
+    status: ObjectLinkStatus;
+}
+
+export type ObjectLinkStatus = "found" | "missing" | "hidden";
+
+export interface QueryObjectRecordsRequest {
+    search?: string | undefined;
+    filters?: ObjectRecordFilter[];
+    sortBy?: string | undefined;
+    descending?: boolean;
+    page?: number;
+    pageSize?: number;
+}
+
+export interface ObjectRecordFilter {
+    /** 字段标识 */
+    field: string;
+    /** equals 等于、not_equals 不等于、contains 文字包含或多选里有这一项、at_least 不小于、at_most 不大于（数字和日期）、empty 没填、not_empty 已填 */
+    operator?: ObjectFilterOperator;
+    /** 比较的值；empty 和 not_empty 不用给 */
+    value?: any | undefined;
+}
+
+export type ObjectFilterOperator = "equals" | "not_equals" | "contains" | "at_least" | "at_most" | "empty" | "not_empty";
+
+export interface SaveObjectRecordRequest {
+    title?: string;
+    values?: { [key: string]: any; };
+    expectedUpdatedAt?: string | undefined;
+}
+
+export interface ObjectLinkTargetDto {
+    key: string;
+    name: string;
+}
+
+export interface ObjectLinkOptionDto {
+    id: string;
+    title: string;
+}
+
+export interface ObjectBacklinkDto {
+    objectKey: string;
+    objectName: string;
+    icon: string;
+    fieldKey: string;
+    fieldLabel: string;
+    total: number;
+    records: ObjectRecordDto[];
+}
+
 export interface PagedResultOfProjectDto {
     items: ProjectDto[];
     total: number;
@@ -9045,6 +9786,7 @@ export interface RunDto {
     summary?: string | undefined;
     error?: string | undefined;
     createdAt: string;
+    contentHidden: boolean;
 }
 
 export type RunStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled" | "timed_out";
@@ -9139,6 +9881,7 @@ export interface WorkflowRunSummaryDto {
     createdAt: string;
     startedAt?: string | undefined;
     finishedAt?: string | undefined;
+    contentHidden: boolean;
 }
 
 export type WorkflowRunStatus = "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled";

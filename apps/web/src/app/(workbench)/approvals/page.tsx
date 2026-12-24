@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/app/empty-state';
 import { PageHeader } from '@/components/app/page-header';
 import { ErrorState } from '@/components/app/query-state';
 import { RawKeyTooltip } from '@/components/app/raw-key';
+import { RestrictedNote } from '@/components/app/restricted-note';
 import { useSession } from '@/components/app/session-provider';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { ActionSubject } from '@/features/objects/action-subject';
 import { useUrlState } from '@/hooks/use-url-state';
 import { api } from '@/lib/api';
 import { approvalStatus, formatTime } from '@/lib/labels';
@@ -111,12 +113,20 @@ function ApprovalCard({ approval }: { approval: ApprovalDto }) {
             <p className='whitespace-pre-wrap'>{approval.rationale}</p>
           </div>
         ) : null}
-        <div>
-          <p className='text-muted-foreground mb-1 text-xs'>参数</p>
-          <pre className='bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs'>{JSON.stringify(approval.input, null, 2)}</pre>
-        </div>
+        {approval.contentHidden ? (
+          <RestrictedNote>这张审批单涉及限制访问的业务对象，你没有查看它的权限。要由有权限的人处理，可以请空间管理员看一下。</RestrictedNote>
+        ) : (
+          <>
+            {approval.actionKey.startsWith('objects.') ? <ActionSubject input={approval.input} /> : null}
+            <div>
+              <p className='text-muted-foreground mb-1 text-xs'>参数</p>
+              <pre className='bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs'>{JSON.stringify(approval.input, null, 2)}</pre>
+            </div>
+          </>
+        )}
         <div className='text-muted-foreground flex flex-wrap gap-4 text-xs'>
-          {approval.runId ? (
+          {/* 执行过程同样是隐藏的，点进去什么也看不到。 */}
+          {approval.runId && !approval.contentHidden ? (
             <Link href={`/runs/view?id=${approval.runId}`} className='underline'>
               查看申请时的执行过程
             </Link>
@@ -127,7 +137,7 @@ function ApprovalCard({ approval }: { approval: ApprovalDto }) {
             </Link>
           ) : null}
         </div>
-        {pending && can('approvals.decide') ? (
+        {pending && !approval.contentHidden && can('approvals.decide') ? (
           <div className='space-y-2'>
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder='审批意见（可选，会转达给智能体）' rows={2} aria-label='审批意见' />
             <div className='flex gap-2'>

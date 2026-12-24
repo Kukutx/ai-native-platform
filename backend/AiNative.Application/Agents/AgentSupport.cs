@@ -24,6 +24,7 @@ public static class AgentDefaults
         Features.Memory.Use,
         Projects.ProjectFeatures.View,
         Analytics.AnalyticsFeatures.View,
+        Objects.ObjectFeatures.View,
         Integrations.IntegrationFeatures.ToolsUse,
     ];
 }
@@ -54,16 +55,17 @@ internal static class AgentMapping
         agent.LastError,
         agent.CreatedAt);
 
-    public static WakeupDto ToDto(this WakeupRequest wakeup) => new(
+    public static WakeupDto ToDto(this WakeupRequest wakeup, RestrictedAccess restricted) => new(
         wakeup.Id,
         wakeup.AgentId,
         wakeup.Status,
-        [.. wakeup.Items.Select(i => new WakeupItemDto(i.Source, i.Reason, i.WorkItemId, i.ApprovalId, i.RequestedAt))],
+        [.. wakeup.Items.Select(i => new WakeupItemDto(i.Source, restricted.Reveal(i.RestrictedTo) ? i.Reason : "涉及限制访问的内容。", i.WorkItemId, i.ApprovalId, i.RequestedAt))],
         wakeup.CoalescedCount,
         wakeup.RunId,
         wakeup.CreatedAt);
 
-    public static RunDto ToDto(this HeartbeatRun run, string agentName) => new(
+    /// <param name="visible">当前身份能看过程和结果；不能时只给状态和用量。</param>
+    public static RunDto ToDto(this HeartbeatRun run, string agentName, bool visible) => new(
         run.Id,
         run.AgentId,
         agentName,
@@ -78,9 +80,10 @@ internal static class AgentMapping
         run.OutputTokens,
         run.CostUsd,
         run.Steps,
-        run.Summary,
-        run.Error,
-        run.CreatedAt);
+        visible ? run.Summary : null,
+        visible ? run.Error : null,
+        run.CreatedAt,
+        !visible);
 }
 
 /// <summary>

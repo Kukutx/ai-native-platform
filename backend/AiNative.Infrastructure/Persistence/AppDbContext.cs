@@ -14,6 +14,7 @@ using AiNative.Domain.Identity;
 using AiNative.Domain.Integrations;
 using AiNative.Domain.Knowledge;
 using AiNative.Domain.Modules;
+using AiNative.Domain.Objects;
 using AiNative.Domain.Projects;
 using AiNative.Domain.Tenancy;
 using AiNative.Domain.Work;
@@ -126,9 +127,17 @@ public sealed class AppDbContext : DbContext, IAppDbContext
 
     public DbSet<AnalyticsReport> AnalyticsReports => Set<AnalyticsReport>();
 
+    public DbSet<ObjectDefinition> ObjectDefinitions => Set<ObjectDefinition>();
+
+    public DbSet<RetiredObjectKey> RetiredObjectKeys => Set<RetiredObjectKey>();
+
+    public DbSet<ObjectRecord> ObjectRecords => Set<ObjectRecord>();
+
     public DbSet<TenantSecret> TenantSecrets => Set<TenantSecret>();
 
     public DbSet<McpServer> McpServers => Set<McpServer>();
+
+    private const string EmptyTextArray = "'{}'::text[]";
 
     /// <summary>
     /// 查询过滤器引用的当前租户；EF 按上下文实例参数化，未进入租户时为空 Guid，什么都查不到。
@@ -263,6 +272,7 @@ public sealed class AppDbContext : DbContext, IAppDbContext
             b.Property(x => x.Provider).HasMaxLength(64);
             b.Property(x => x.Model).HasMaxLength(128);
             b.Property(x => x.Error).HasMaxLength(4000);
+            b.Property(x => x.RestrictedTo).HasDefaultValueSql(EmptyTextArray);
 
             // 同一智能体同一时刻只能有一轮在执行，多实例部署时也成立。
             b.HasIndex(x => x.AgentId).IsUnique().HasFilter("status IN ('Queued', 'Running')").HasDatabaseName("ux_heartbeat_runs_agent_active");
@@ -406,6 +416,7 @@ public sealed class AppDbContext : DbContext, IAppDbContext
             b.Property(x => x.ResultJson).HasColumnType("jsonb");
             b.Property(x => x.ExecutionError).HasMaxLength(4000);
             b.Property(x => x.DecisionNote).HasMaxLength(2000);
+            b.Property(x => x.RestrictedTo).HasDefaultValueSql(EmptyTextArray);
             b.ComplexProperty(x => x.RequestedBy);
             b.HasIndex(x => new { x.TenantId, x.Status, x.CreatedAt });
 
@@ -425,6 +436,7 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         modelBuilder.Entity<Conversation>(b =>
         {
             b.Property(x => x.Title).HasMaxLength(200);
+            b.Property(x => x.RestrictedTo).HasDefaultValueSql(EmptyTextArray);
             b.HasIndex(x => new { x.TenantId, x.UserId, x.LastMessageAt });
             b.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -517,6 +529,7 @@ public sealed class AppDbContext : DbContext, IAppDbContext
             b.ComplexProperty(x => x.Owner);
             b.ComplexProperty(x => x.TriggeredBy);
             JsonList(b.Property(x => x.Steps));
+            b.Property(x => x.RestrictedTo).HasDefaultValueSql(EmptyTextArray);
 
             b.HasIndex(x => new { x.WorkflowId, x.CreatedAt });
             b.HasIndex(x => new { x.TenantId, x.CreatedAt });
@@ -799,6 +812,40 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         {
             b.Property(x => x.HostName).HasMaxLength(256);
             b.HasIndex(x => x.LastSeenAt);
+        });
+
+        modelBuilder.Entity<ObjectDefinition>(b =>
+        {
+            b.Property(x => x.Key).HasMaxLength(40);
+            b.Property(x => x.Name).HasMaxLength(50);
+            b.Property(x => x.Description).HasMaxLength(1_000);
+            b.Property(x => x.Icon).HasMaxLength(40);
+            b.Property(x => x.TitleLabel).HasMaxLength(50);
+            b.Property(x => x.NumberPrefix).HasMaxLength(10);
+            JsonList(b.Property(x => x.Fields));
+            b.HasIndex(x => new { x.TenantId, x.Key }).IsUnique();
+            b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<RetiredObjectKey>(b =>
+        {
+            b.Property(x => x.Key).HasMaxLength(40);
+            b.HasIndex(x => new { x.TenantId, x.Key }).IsUnique();
+            b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ObjectRecord>(b =>
+        {
+            b.Property(x => x.Title).HasMaxLength(200);
+            b.ComplexProperty(x => x.CreatedBy);
+            JsonMap(b.Property(x => x.FieldValues));
+
+            // 等于、包含选项、关联到谁都是 jsonb 包含匹配，走 GIN；关键字走三元组索引。
+            b.HasIndex(x => x.FieldValues).HasMethod("gin").HasOperators("jsonb_path_ops");
+            b.HasIndex(x => x.SearchText).HasMethod("gin").HasOperators("gin_trgm_ops");
+            b.HasIndex(x => new { x.ObjectId, x.CreatedAt });
+            b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<ObjectDefinition>().WithMany().HasForeignKey(x => x.ObjectId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ClusterMessage>(b => b.HasIndex(x => x.CreatedAt));

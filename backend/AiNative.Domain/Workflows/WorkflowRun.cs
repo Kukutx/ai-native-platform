@@ -102,6 +102,11 @@ public sealed class WorkflowRun : TenantEntity
     /// </summary>
     public int InterruptionCount { get; set; }
 
+    /// <summary>
+    /// 过程里读写过限制访问的内容时，看这些内容还需要的权限；为空表示没有。读取时统一由 RestrictedAccess 检查。
+    /// </summary>
+    public List<string> RestrictedTo { get; set; } = [];
+
     public bool IsFinished => Status is WorkflowRunStatus.Succeeded or WorkflowRunStatus.Failed or WorkflowRunStatus.Cancelled;
 }
 

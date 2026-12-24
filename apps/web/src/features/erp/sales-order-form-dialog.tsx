@@ -186,11 +186,11 @@ function SalesOrderForm({
         <Button type='button' variant='outline' onClick={onClose}>
           取消
         </Button>
-        <Button type='submit' value='save' variant={order ? 'default' : 'outline'} disabled={save.isPending || !lines.length}>
+        <Button type='submit' value='save' variant={order ? 'default' : 'outline'} disabled={save.isPending || edit.conflict || !lines.length}>
           {order ? '保存' : '保存草稿'}
         </Button>
         {order ? null : (
-          <Button type='submit' value='confirm' disabled={save.isPending || !lines.length} title='保存后立即预留库存，库存不够时不会保存'>
+          <Button type='submit' value='confirm' disabled={save.isPending || edit.conflict || !lines.length} title='保存后立即预留库存，库存不够时不会保存'>
             保存并确认
           </Button>
         )}

@@ -132,7 +132,7 @@ function ReportForm({
         <Button type='button' variant='outline' onClick={onClose}>
           取消
         </Button>
-        <Button type='submit' disabled={save.isPending || !name.trim()}>
+        <Button type='submit' disabled={save.isPending || edit.conflict || !name.trim()}>
           保存
         </Button>
       </DialogFooter>

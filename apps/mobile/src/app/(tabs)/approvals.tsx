@@ -67,7 +67,11 @@ function ApprovalCard({ approval }: { approval: ApprovalDto }) {
         {approval.requestedBy.name ?? '系统'} · {formatTime(approval.createdAt)}
       </Muted>
       {approval.rationale ? <Text style={{ color: p.text, lineHeight: 21 }}>{approval.rationale}</Text> : null}
-      <Text style={[styles.code, { color: p.muted, backgroundColor: p.bubble }]}>{JSON.stringify(approval.input, null, 2)}</Text>
+      {approval.contentHidden ? (
+        <Muted>涉及限制访问的业务对象，你没有查看它的权限，要由有权限的人处理。</Muted>
+      ) : (
+        <Text style={[styles.code, { color: p.muted, backgroundColor: p.bubble }]}>{JSON.stringify(approval.input, null, 2)}</Text>
+      )}
       {decidable ? (
         <View style={styles.actions}>
           <Field label='审批意见（可选）' value={note} onChangeText={setNote} autoCapitalize='sentences' />
@@ -76,7 +80,7 @@ function ApprovalCard({ approval }: { approval: ApprovalDto }) {
             <Button title='驳回' variant='outline' onPress={() => decide.mutate(false)} disabled={decide.isPending} style={styles.flex} />
           </View>
         </View>
-      ) : pending ? (
+      ) : pending && !approval.contentHidden ? (
         <Muted>等待有审批权限的成员处理。</Muted>
       ) : (
         <>

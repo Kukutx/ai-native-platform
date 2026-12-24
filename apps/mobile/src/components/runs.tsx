@@ -26,7 +26,7 @@ export function RunRow({ run, showAgent }: { run: RunDto; showAgent?: boolean })
         <Status label={status.label} tone={status.tone} />
       </View>
       <Text style={{ color: run.error ? p.danger : p.text, fontSize: 14, lineHeight: 20 }} numberOfLines={2}>
-        {run.error ?? run.summary ?? '查看过程'}
+        {run.error ?? run.summary ?? (run.contentHidden ? '内容限制访问' : '查看过程')}
       </Text>
       <Muted>
         {run.steps} 步 · {formatUsd(run.costUsd)} · {formatTime(run.startedAt ?? run.createdAt)}

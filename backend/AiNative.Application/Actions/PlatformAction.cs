@@ -53,6 +53,18 @@ public interface IPlatformAction
 }
 
 /// <summary>
+/// 参数可能涉及限制访问的内容的动作。参数在执行之前就会写进运行过程和审批单，所以要先登记。
+/// </summary>
+public interface IRestrictableAction : IPlatformAction
+{
+    /// <summary>
+    /// 参数指向限制访问的内容时，用 <see cref="Access.RestrictedAccess.Touch"/> 登记所需的权限。
+    /// 收到的是没检查过的原始参数，读不懂时不要抛异常。
+    /// </summary>
+    Task TouchAsync(JsonElement input, CancellationToken cancellationToken);
+}
+
+/// <summary>
 /// 运行时才知道的动作（例如外部 MCP 服务提供的工具）：由 <see cref="IDynamicActionSource"/> 按租户产生，
 /// 自带输入 Schema，输入以 JsonElement 原样传入。不参与程序集扫描。
 /// </summary>

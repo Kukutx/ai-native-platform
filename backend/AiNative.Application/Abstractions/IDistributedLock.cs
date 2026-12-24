@@ -14,4 +14,9 @@ public interface IDistributedLock
 public interface ITransactionLock
 {
     Task AcquireAsync(string key, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 共享地持有：彼此不互斥，只和同一个键的 <see cref="AcquireAsync"/> 互斥。用于“很多人可以同时写内容，但不能和改结构同时进行”。
+    /// </summary>
+    Task AcquireSharedAsync(string key, CancellationToken cancellationToken = default);
 }

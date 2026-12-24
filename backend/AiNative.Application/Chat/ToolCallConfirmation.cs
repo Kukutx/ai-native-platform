@@ -43,13 +43,18 @@ internal sealed class ConfirmToolCallHandler(
     public async Task<ToolCallDto> HandleAsync(ConfirmToolCallCommand request, CancellationToken cancellationToken)
     {
         var userId = tenant.Actor is { IsUser: true, Id: { } id } ? id : throw new ForbiddenException("只有成员可以使用对话。");
-        var conversation = await db.Conversations.AsNoTracking()
-                               .FirstOrDefaultAsync(c => c.Id == request.ConversationId && c.UserId == userId, cancellationToken).ConfigureAwait(false)
-                           ?? throw new NotFoundException("conversation", request.ConversationId);
+        if (!await db.Conversations.AnyAsync(c => c.Id == request.ConversationId && c.UserId == userId, cancellationToken).ConfigureAwait(false))
+        {
+            throw new NotFoundException("conversation", request.ConversationId);
+        }
 
         // 和对话的一轮用同一把锁：确认期间不会有新消息让它作废，两次点击也只有一次能执行。
-        await using var turn = await locks.TryAcquireAsync(ChatTurnRunner.LockKey(conversation.Id), cancellationToken).ConfigureAwait(false)
+        await using var turn = await locks.TryAcquireAsync(ChatTurnRunner.LockKey(request.ConversationId), cancellationToken).ConfigureAwait(false)
                                ?? throw new ConflictException("conversation.busy", "这段对话还在处理中，请稍后再试。");
+
+        // 拿到锁以后再读：刚结束的一轮可能记下了新接触到的限制访问的内容。
+        var conversation = await db.Conversations.FirstOrDefaultAsync(c => c.Id == request.ConversationId, cancellationToken).ConfigureAwait(false)
+                           ?? throw new NotFoundException("conversation", request.ConversationId);
 
         var lastUserSeq = await db.ConversationMessages.Where(m => m.ConversationId == conversation.Id && m.Role == ChatRole.User.Value)
             .MaxAsync(m => (int?)m.Seq, cancellationToken).ConfigureAwait(false) ?? -1;
@@ -89,7 +94,7 @@ internal sealed class ConfirmToolCallHandler(
             result = actionKey is null
                 ? new ActionInvocationResult(ActionInvocationStatus.NotFound, Error: $"没有名为 {call.Name} 的工具，或者已经没有权限使用它。")
                 : await scopes.RunAsync(tenant.TenantId, tenant.Actor, tenant.Features, services =>
-                    services.GetRequiredService<IActionInvoker>().InvokeAsync(actionKey, input, new ActionInvocationOptions(), cancellationToken)).ConfigureAwait(false);
+                    services.GetRequiredService<IActionInvoker>().InvokeAsync(actionKey, input, new ActionInvocationOptions { RestrictedTo = conversation.RestrictedTo }, cancellationToken)).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -97,6 +102,7 @@ internal sealed class ConfirmToolCallHandler(
             result = new ActionInvocationResult(ActionInvocationStatus.Failed, Error: "执行出错，请先核实有没有生效。");
         }
 
+        conversation.RestrictedTo = RestrictedAccess.Union(conversation.RestrictedTo, result.RestrictedTo);
         return await RecordAsync(ActionToolset.FormatForModel(result)).ConfigureAwait(false);
 
         async Task<ToolCallDto> RecordAsync(string resultJson)

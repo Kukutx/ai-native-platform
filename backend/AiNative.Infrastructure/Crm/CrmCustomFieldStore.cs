@@ -23,17 +23,20 @@ internal sealed class CrmCustomFieldStore(AppDbContext db, ITenantContext tenant
     {
         var removed = options.ToArray();
         var sql = multiple
-            ? $$"""
-               UPDATE {{Table(recordType)}} AS t
-               SET custom_fields = (
-                   SELECT CASE WHEN count(*) = 0 THEN t.custom_fields - {0}
-                               ELSE jsonb_set(t.custom_fields, ARRAY[{0}], jsonb_agg(item ORDER BY position)) END
-                   FROM jsonb_array_elements_text(t.custom_fields -> {0}) WITH ORDINALITY AS items(item, position)
-                   WHERE NOT (item = ANY({2})))
-               WHERE t.tenant_id = {1} AND jsonb_typeof(t.custom_fields -> {0}) = 'array' AND (t.custom_fields -> {0}) ?| {2}
-               """
-            : $"UPDATE {Table(recordType)} SET custom_fields = custom_fields - {{0}} WHERE tenant_id = {{1}} AND custom_fields ->> {{0}} = ANY({{2}})";
+            ? $"UPDATE {Table(recordType)} SET custom_fields = {CustomFieldSql.WithoutSelected("custom_fields", "{0}", "{2}")} WHERE tenant_id = {{1}} AND {CustomFieldSql.HasAnySelected("custom_fields", "{0}", "{2}")}"
+            : $"UPDATE {Table(recordType)} SET custom_fields = custom_fields - {{0}} WHERE tenant_id = {{1}} AND {CustomFieldSql.HasSelected("custom_fields", "{0}", "{2}")}";
         return db.Database.ExecuteSqlRawAsync(sql, [key, tenant.TenantId, removed], cancellationToken);
+    }
+
+    public Task RenameOptionsAsync(CrmRecordType recordType, string key, bool multiple, IReadOnlyDictionary<string, string> renamed, CancellationToken cancellationToken)
+    {
+        var (value, condition) = multiple
+            ? (CustomFieldSql.RenameInList("custom_fields", "{0}", "{2}", "{3}"), CustomFieldSql.HasAnySelected("custom_fields", "{0}", "{2}"))
+            : (CustomFieldSql.RenameSelected("custom_fields", "{0}", "{2}", "{3}"), CustomFieldSql.HasSelected("custom_fields", "{0}", "{2}"));
+        return db.Database.ExecuteSqlRawAsync(
+            $"UPDATE {Table(recordType)} SET custom_fields = {value} WHERE tenant_id = {{1}} AND {condition}",
+            [key, tenant.TenantId, renamed.Keys.ToArray(), renamed.Values.ToArray()],
+            cancellationToken);
     }
 
     private static string Table(CrmRecordType recordType) => recordType switch

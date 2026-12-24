@@ -90,7 +90,7 @@ export function TaskTextEditor({ item, onDone }: { item: WorkItemDto; onDone: ()
           <Button type='button' variant='outline' disabled={save.isPending} onClick={onDone}>
             取消
           </Button>
-          <Button type='submit' disabled={save.isPending || !title.trim()}>
+          <Button type='submit' disabled={save.isPending || edit.conflict || !title.trim()}>
             {save.isPending ? <Spinner /> : null}
             保存
           </Button>

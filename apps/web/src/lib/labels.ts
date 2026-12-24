@@ -3,7 +3,7 @@ import type {
   ApprovalStatus,
   CrmActivityKind,
   CrmDealStatus,
-  CrmFieldType,
+  CustomFieldType,
   CrmImportDuplicateMode,
   CrmRecordType,
   CrmStageKind,
@@ -158,14 +158,19 @@ export const crmRecordType: Record<CrmRecordType, string> = {
   deal: '商机',
 };
 
-export const crmFieldType: Record<CrmFieldType, { label: string; hint: string }> = {
+export const customFieldType: Record<CustomFieldType, { label: string; hint: string }> = {
   text: { label: '文本', hint: '一段文字，最多 2000 字' },
+  long_text: { label: '长文本', hint: '多行说明，最多 20000 字' },
   number: { label: '数字', hint: '可以有小数和负数' },
   date: { label: '日期', hint: '年月日' },
   select: { label: '单选', hint: '从选项里选一个' },
   multi_select: { label: '多选', hint: '从选项里选多个' },
   checkbox: { label: '是否', hint: '勾选或不勾选' },
+  link: { label: '关联', hint: '指向客户、成员、项目或别的业务对象' },
 };
+
+/** 客户管理的自定义字段支持的类型。 */
+export const crmFieldTypes = ['text', 'number', 'date', 'select', 'multi_select', 'checkbox'] as const satisfies readonly CustomFieldType[];
 
 export const crmImportDuplicateMode: Record<CrmImportDuplicateMode, { label: string; hint: string }> = {
   skip: { label: '跳过', hint: '已有的记录保持不变' },
