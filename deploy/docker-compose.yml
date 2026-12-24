@@ -7,7 +7,7 @@ name: ainative
 
 services:
   postgres:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:pg19
     restart: unless-stopped
     # 默认的 64 MB 共享内存在并行查询、建向量索引时可能不够（报 could not resize shared memory segment）。
     shm_size: 256mb
@@ -16,7 +16,7 @@ services:
       POSTGRES_USER: ainative
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 里设置 POSTGRES_PASSWORD}
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql
     # 数据库只在内部网络可见，不映射到宿主机。
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ainative -d ainative"]

@@ -3,7 +3,7 @@
 ## 组成
 
 - **一个应用镜像**（仓库根目录的 `Dockerfile`）：ASP.NET Core 后端，同时提供接口、实时通道（SignalR）、MCP 服务和 Web 工作台。Web 工作台以静态导出放在镜像的 `wwwroot` 里，页面和接口同源，不需要跨域配置，也不需要单独的 Web 服务器。容器监听 8080，以非 root 用户运行。
-- **PostgreSQL 17 + pgvector**。
+- **PostgreSQL 19 + pgvector**。
 
 静态资源在构建镜像时预先压缩成 br 和 gzip，按浏览器支持直接发送；文件名带哈希的脚本和样式永久缓存，页面每次向服务器确认是否有新版本，升级后刷新即可拿到新界面。
 
@@ -175,7 +175,7 @@ ai.example.com {
   dotnet ef migrations script --idempotent --project AiNative.Infrastructure --startup-project AiNative.Api -o migrate.sql
   ```
 
-- **使用已有的 PostgreSQL**：需要 PostgreSQL 17 和 pgvector 扩展。迁移会执行 `CREATE EXTENSION vector`，数据库用户没有建扩展的权限时，请先由管理员在目标库里建好。连接字符串通过 `ConnectionStrings__Postgres` 传入，此时可以去掉 Compose 里的 `postgres` 服务。
+- **使用已有的 PostgreSQL**：需要 PostgreSQL 17 或更高版本和 pgvector 扩展（自动测试用的是 19）。迁移会执行 `CREATE EXTENSION vector`，数据库用户没有建扩展的权限时，请先由管理员在目标库里建好。连接字符串通过 `ConnectionStrings__Postgres` 传入，此时可以去掉 Compose 里的 `postgres` 服务。
 
 ## 备份与恢复
 
@@ -198,6 +198,26 @@ docker compose up -d --build
 ```
 
 新镜像启动时自动迁移数据库。升级前建议先备份。
+
+### 从 PostgreSQL 17 换到 19
+
+示例 Compose 现在用 PostgreSQL 19。大版本之间数据文件不通用，已有数据要导出再导入一次；直接启动时数据库会报错并停住，旧数据不会被改动。
+
+```bash
+cd deploy
+# 1. 更新代码之前，用旧版本导出
+docker compose exec -T postgres pg_dump -U ainative -Fc ainative > ainative-17.dump
+docker compose down
+
+# 2. 更新代码，换一个新的数据卷（旧卷保留，确认没问题后再删）
+git pull
+#    在 docker-compose.yml 里把 postgres-data 改名，例如 postgres-data-19
+
+# 3. 只启动数据库，导入，再启动全部
+docker compose up -d --wait postgres
+docker compose exec -T postgres pg_restore -U ainative -d ainative < ainative-17.dump
+docker compose up -d --build
+```
 
 旧容器停止时，应用最多用 30 秒收尾：把执行中的智能体运行标记为已取消、交还工作流运行和领取的任务。示例 Compose 把 `stop_grace_period` 设成了 40 秒（Docker 默认只等 10 秒就强制结束）；用别的编排工具部署时，也请把停止宽限期设到 30 秒以上。
 

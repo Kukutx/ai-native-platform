@@ -1,7 +1,7 @@
 // 从后端导出 OpenAPI 文档并生成 TypeScript 客户端：
 //   1. 在内存中启动 API 宿主导出 packages/api-client/openapi.json（不需要数据库）；
 //   2. 用 NSwag 生成 packages/api-client/src/generated.ts。
-// 用法：pnpm api:generate（需要 .NET 10 SDK）。
+// 用法：pnpm api:generate（需要 .NET 11 SDK）。
 // 其余参数原样传给导出程序的 dotnet run，例如 CI 复用已有的 Release 构建：
 //   node tools/generate-api-client.mjs --configuration Release --no-build
 import { spawnSync } from 'node:child_process';

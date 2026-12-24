@@ -7,7 +7,7 @@
 # 构建阶段在构建机的原生架构上运行，产物与架构无关，可以直接 docker buildx build --platform linux/amd64,linux/arm64。
 
 ARG NODE_VERSION=24
-ARG DOTNET_VERSION=10.0
+ARG DOTNET_VERSION=11.0
 
 # ---------- Web 工作台：Next.js 静态导出 ----------
 FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-bookworm-slim AS web

@@ -43,8 +43,8 @@ function ConversationsScreen() {
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={conversations.isRefetching} onRefresh={() => void conversations.refetch()} />}
         ListHeaderComponent={<Button title='新对话' onPress={() => router.push('/chat/new')} style={styles.newButton} />}
-        ListEmptyComponent={conversations.isPending ? null : <Empty title='和你的 AI 团队对话' hint='在对话里直接创建任务、指派智能体、查看进展。' />}
-        ListFooterComponent={conversations.data?.length ? <Muted style={styles.footer}>长按对话可以删除</Muted> : null}
+        ListEmptyComponent={conversations.isPending ? undefined : <Empty title='和你的 AI 团队对话' hint='在对话里直接创建任务、指派智能体、查看进展。' />}
+        ListFooterComponent={conversations.data?.length ? <Muted style={styles.footer}>长按对话可以删除</Muted> : undefined}
         renderItem={({ item }) => (
           <Pressable
             onPress={() => router.push({ pathname: '/chat/[id]', params: { id: item.id } })}

@@ -22,7 +22,7 @@ export default function AgentsScreen() {
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={agents.isRefetching} onRefresh={() => void agents.refetch()} />}
         ListEmptyComponent={
-          agents.isPending ? null : agents.isError ? (
+          agents.isPending ? undefined : agents.isError ? (
             <Empty title='加载失败' hint={toProblem(agents.error).title} />
           ) : (
             <Empty title='还没有智能体' hint='在网页端招聘智能体，或者在对话里让首席助理帮你招一位。' />

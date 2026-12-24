@@ -21,13 +21,13 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.0",
-    "prettier": "^3.9.10",
-    "turbo": "^2.11.10",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.17",
     "typescript": "^6.0.3"
   },
   "engines": {
     "node": "24.x",
     "pnpm": ">=12.8.1 <13.0.0"
   },
-  "packageManager": "pnpm@12.11.2"
+  "packageManager": "pnpm@12.30.1"
 }

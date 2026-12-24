@@ -26,7 +26,7 @@ export default function WorkflowsScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={workflows.isRefetching} onRefresh={() => void workflows.refetch()} />}
-        ListEmptyComponent={workflows.isPending ? null : <Empty title='还没有工作流' hint='在网页端或让智能体在对话里搭建工作流，这里可以查看、启停和手动运行。' />}
+        ListEmptyComponent={workflows.isPending ? undefined : <Empty title='还没有工作流' hint='在网页端或让智能体在对话里搭建工作流，这里可以查看、启停和手动运行。' />}
         renderItem={({ item }) => (
           <Pressable
             onPress={() => router.push({ pathname: '/workflows/[id]', params: { id: item.id } })}
