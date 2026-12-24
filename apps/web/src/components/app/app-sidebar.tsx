@@ -30,6 +30,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { Spinner } from '@/components/ui/spinner';
+import { ObjectsNav } from '@/features/objects/objects-nav';
 import { api } from '@/lib/api';
 import { PRODUCT_NAME } from '@/lib/config';
 import { queryKeys } from '@/lib/query-keys';
@@ -109,7 +110,8 @@ export function AppSidebar({ width, onWidthChange }: { width: number; onWidthCha
           <SidebarGroupContent>
             <SidebarMenu>
               {navigation
-                .filter((item) => can(item.feature))
+                // 业务对象单独成组，每个对象一个入口。
+                .filter((item) => item.href !== '/objects' && can(item.feature))
                 .map((item) => (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton asChild isActive={active?.href === item.href} tooltip={item.label}>
@@ -126,6 +128,7 @@ export function AppSidebar({ width, onWidthChange }: { width: number; onWidthCha
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        <ObjectsNav onNavigate={closeOnMobile} />
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>

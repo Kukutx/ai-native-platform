@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AiNative.Application.Abstractions;
+using AiNative.Application.Access;
 using AiNative.Application.Actions;
 using AiNative.Application.Agents;
 using AiNative.Application.Ai;
@@ -51,6 +52,7 @@ internal sealed class WorkflowExecutor(
     TenantContext tenant,
     IUnitOfWork unitOfWork,
     ITransactionLock locks,
+    IRestrictionStore restrictions,
     ITenantScopeFactory scopes,
     WorkflowOwnerAccess owners,
     IModelGateway models,
@@ -455,14 +457,33 @@ internal sealed class WorkflowExecutor(
         return response.Body;
     }
 
+    /// <summary>
+    /// 这次运行接触了限制访问的内容：后面的步骤会引用前面的输出，所以标记在整次运行上，而不是某一步。
+    /// </summary>
+    private async Task RestrictAsync(WorkflowRun run, IReadOnlyCollection<string> restrictedTo, CancellationToken cancellationToken)
+    {
+        var merged = RestrictedAccess.Union(run.RestrictedTo, restrictedTo);
+        if (!ReferenceEquals(merged, run.RestrictedTo))
+        {
+            await restrictions.AddAsync(run, restrictedTo, cancellationToken).ConfigureAwait(false);
+            run.RestrictedTo = merged;
+        }
+    }
+
     private async Task<StepOutcome> RunActionAsync(WorkflowRun run, WorkflowPrincipal principal, WorkflowStep step, StepPosition position, JsonElement input, CancellationToken cancellationToken)
     {
+        // 先标记再记录输入：参数里就可能有限制访问的内容。
+        await RestrictAsync(
+            run,
+            await InOwnerScopeAsync(run, principal, sp => sp.GetRequiredService<IActionInvoker>().GetInputRestrictionsAsync(step.ActionKey!, input, cancellationToken)).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
         if (!await MarkRunningAsync(run, step, position, input, cancellationToken).ConfigureAwait(false))
         {
             return StepOutcome.Stopped;
         }
 
         string? error;
+        IReadOnlyCollection<string> restrictedTo = [];
         try
         {
             var outcome = await InOwnerScopeAsync(run, principal, async sp =>
@@ -479,11 +500,18 @@ internal sealed class WorkflowExecutor(
                             WorkflowRunId = run.Id,
                             Rationale = $"工作流《{run.WorkflowName}》的步骤「{step.Name}」",
                             ExtraApprovalRequired = principal.ExtraApprovalRequired,
+                            RestrictedTo = run.RestrictedTo,
                         },
                         cancellationToken).ConfigureAwait(false);
+                    restrictedTo = result.RestrictedTo;
                     switch (result.Status)
                     {
                         case ActionInvocationStatus.Succeeded:
+                            if (restrictedTo.Count > 0)
+                            {
+                                await sp.GetRequiredService<IRestrictionStore>().AddAsync(run, restrictedTo, cancellationToken).ConfigureAwait(false);
+                            }
+
                             return await CompleteInAsync(stepDb, feed, run, step, position, WorkflowStepStatus.Succeeded, null, result.Output ?? PlatformJson.ToElement<object?>(null), null, cancellationToken)
                                 .ConfigureAwait(false);
                         case ActionInvocationStatus.PendingApproval:
@@ -495,6 +523,9 @@ internal sealed class WorkflowExecutor(
                     }
                 }, cancellationToken).ConfigureAwait(false);
             }).ConfigureAwait(false);
+
+            // 库里的标记已经和输出一起提交，内存里的跟上：后面的步骤引用这一步的输出时，要把标记一起交出去。
+            run.RestrictedTo = RestrictedAccess.Union(run.RestrictedTo, restrictedTo);
             return outcome;
         }
         catch (RunStoppedException)
@@ -511,6 +542,8 @@ internal sealed class WorkflowExecutor(
             error = $"执行出错：{ex.Message}";
         }
 
+        // 错误说明里也可能有限制访问的内容；失败时步骤的事务已经回滚，单独标记。
+        await RestrictAsync(run, restrictedTo, cancellationToken).ConfigureAwait(false);
         return await FailStepAsync(run, step, position, null, error, cancellationToken).ConfigureAwait(false);
     }
 
@@ -672,6 +705,7 @@ internal sealed class WorkflowExecutor(
 
             if (await check().ConfigureAwait(false) is { } resolution)
             {
+                await RestrictAsync(run, resolution.RestrictedTo, cancellationToken).ConfigureAwait(false);
                 return await CompleteInAsync(db, changes, run, step, position, resolution.Status, null, resolution.Output, resolution.Error, cancellationToken).ConfigureAwait(false);
             }
 
@@ -709,8 +743,8 @@ internal sealed class WorkflowExecutor(
                 WorkflowStepStatus.Failed,
                 null,
                 string.IsNullOrWhiteSpace(approval.DecisionNote) ? "审批被拒绝。" : $"审批被拒绝：{approval.DecisionNote}"),
-            { ResultJson: { } json } => new Resolution(WorkflowStepStatus.Succeeded, PlatformJson.Parse(json), null),
-            { ExecutionError: { } error } => new Resolution(WorkflowStepStatus.Failed, null, error),
+            { ResultJson: { } json } => new Resolution(WorkflowStepStatus.Succeeded, PlatformJson.Parse(json), null) { RestrictedTo = approval.RestrictedTo },
+            { ExecutionError: { } error } => new Resolution(WorkflowStepStatus.Failed, null, error) { RestrictedTo = approval.RestrictedTo },
 
             // 已批准、动作还在执行，结果写回后会再次唤醒。
             _ => null,
@@ -1075,7 +1109,10 @@ internal sealed class WorkflowExecutor(
         return PlatformJson.ToElement(new { text });
     }
 
-    private sealed record Resolution(WorkflowStepStatus Status, JsonElement? Output, string? Error);
+    private sealed record Resolution(WorkflowStepStatus Status, JsonElement? Output, string? Error)
+    {
+        public IReadOnlyCollection<string> RestrictedTo { get; init; } = [];
+    }
 
     /// <param name="Interruption">中途等待或停止时的结果；为 null 表示全部完成。</param>
     private sealed record SequenceResult(StepOutcome? Interruption, JsonElement? LastOutput);

@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { RunEventDto } from '@ainative/api-client';
 import type { RealtimeClient } from '@ainative/api-client/realtime';
 import { DetailState } from '@/components/app/query-state';
+import { RestrictedNote } from '@/components/app/restricted-note';
 import { StatusBadge } from '@/components/app/status-badge';
 import { ValueRow } from '@/components/app/info-row';
 import { Icons } from '@/components/icons';
@@ -119,7 +120,9 @@ function RunDetail() {
             <CardTitle>过程</CardTitle>
           </CardHeader>
           <CardContent>
-            {events.length || live.text ? (
+            {run.contentHidden ? (
+              <RestrictedNote>这次执行用到了限制访问的业务对象，你没有查看它的权限，所以只显示概览。</RestrictedNote>
+            ) : events.length || live.text ? (
               <RunTimeline events={events} liveText={active ? live.text : undefined} />
             ) : (
               <p className='text-muted-foreground text-sm'>{active ? '等待智能体开始…' : '没有记录到过程事件。'}</p>

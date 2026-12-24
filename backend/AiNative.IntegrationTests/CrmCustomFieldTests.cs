@@ -8,6 +8,7 @@ using AiNative.Contracts.Actions;
 using AiNative.Contracts.Common;
 using AiNative.Contracts.Crm;
 using AiNative.Contracts.Platform;
+using AiNative.Domain.Common;
 using AiNative.Domain.Crm;
 using AiNative.IntegrationTests.Infrastructure;
 using DocumentFormat.OpenXml;
@@ -24,22 +25,22 @@ public sealed class CrmCustomFieldTests(PostgresFixture postgres) : IntegrationT
     {
         var auth = await RegisterAsync();
         using var client = Client(auth.AccessToken);
-        var region = await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("region", "区域", CrmFieldType.Select, required: true, options: ["华东", "华南", "华北"]));
-        var employees = await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("employees", "员工数", CrmFieldType.Number));
-        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("founded", "成立日期", CrmFieldType.Date));
-        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("vip", "重点客户", CrmFieldType.Checkbox));
-        var channels = await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("channels", "渠道", CrmFieldType.MultiSelect, options: ["线上", "线下", "代理"]));
-        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("wechat", "微信", CrmFieldType.Text, recordType: CrmRecordType.Contact));
+        var region = await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("region", "区域", CustomFieldType.Select, required: true, options: ["华东", "华南", "华北"]));
+        var employees = await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("employees", "员工数", CustomFieldType.Number));
+        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("founded", "成立日期", CustomFieldType.Date));
+        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("vip", "重点客户", CustomFieldType.Checkbox));
+        var channels = await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("channels", "渠道", CustomFieldType.MultiSelect, options: ["线上", "线下", "代理"]));
+        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("wechat", "微信", CustomFieldType.Text, recordType: CrmRecordType.Contact));
 
         region.Position.Should().Be(0);
         channels.Position.Should().Be(4);
-        (await Problem(client.PostAsJsonAsync("/api/crm/fields", Field("region", "地区", CrmFieldType.Text), PlatformJson.Options, Ct))).Should().Be((409, "crm_field.key_taken"));
-        (await Problem(client.PostAsJsonAsync("/api/crm/fields", Field("area", "区域", CrmFieldType.Text), PlatformJson.Options, Ct))).Should().Be((409, "crm_field.label_taken"));
-        (await Problem(client.PostAsJsonAsync("/api/crm/fields", Field("Area", "地区", CrmFieldType.Text), PlatformJson.Options, Ct))).Should().Be((400, "validation_failed"));
-        (await Problem(client.PostAsJsonAsync("/api/crm/fields", Field("flag", "标记", CrmFieldType.Checkbox, required: true), PlatformJson.Options, Ct))).Should().Be((400, "validation_failed"));
-        (await Problem(client.PostAsJsonAsync("/api/crm/fields", Field("level", "等级", CrmFieldType.Select), PlatformJson.Options, Ct))).Should().Be((400, "validation_failed"));
+        (await Problem(client.PostAsJsonAsync("/api/crm/fields", Field("region", "地区", CustomFieldType.Text), PlatformJson.Options, Ct))).Should().Be((409, "crm_field.key_taken"));
+        (await Problem(client.PostAsJsonAsync("/api/crm/fields", Field("area", "区域", CustomFieldType.Text), PlatformJson.Options, Ct))).Should().Be((409, "crm_field.label_taken"));
+        (await Problem(client.PostAsJsonAsync("/api/crm/fields", Field("Area", "地区", CustomFieldType.Text), PlatformJson.Options, Ct))).Should().Be((400, "validation_failed"));
+        (await Problem(client.PostAsJsonAsync("/api/crm/fields", Field("flag", "标记", CustomFieldType.Checkbox, required: true), PlatformJson.Options, Ct))).Should().Be((400, "validation_failed"));
+        (await Problem(client.PostAsJsonAsync("/api/crm/fields", Field("level", "等级", CustomFieldType.Select), PlatformJson.Options, Ct))).Should().Be((400, "validation_failed"));
         // 同一个标识可以在另一类记录上使用。
-        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("region", "区域", CrmFieldType.Text, recordType: CrmRecordType.Deal));
+        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("region", "区域", CustomFieldType.Text, recordType: CrmRecordType.Deal));
 
         // 必填字段没填、值不合法、字段不存在都按字段报错。
         var missing = await client.PostAsJsonAsync("/api/crm/companies", new SaveCrmCompanyRequest { Name = "星火科技" }, PlatformJson.Options, Ct);
@@ -75,16 +76,26 @@ public sealed class CrmCustomFieldTests(PostgresFixture postgres) : IntegrationT
         });
         Raw(replaced.CustomFields).Should().BeEquivalentTo(new Dictionary<string, string> { ["region"] = "\"华南\"", ["channels"] = "[\"线上\",\"线下\"]" });
 
-        // 删除选项会从记录里清掉；只改大小写或名称、说明不影响已有的值。
-        await PutAsync<CrmFieldDto>(client, $"/api/crm/fields/{channels.Id}", Field("channels", "销售渠道", CrmFieldType.MultiSelect, options: ["线上", "代理"]));
-        await PutAsync<CrmFieldDto>(client, $"/api/crm/fields/{region.Id}", Field("region", "区域", CrmFieldType.Select, required: true, options: ["华东", "华北"]));
+        // 只改大小写的选项，记录里的值跟着改写。
+        var tier = await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("tier", "级别", CustomFieldType.Select, options: ["gold", "basic"]));
+        var graded = await PostAsync<CrmCompanyDto>(client, "/api/crm/companies", new SaveCrmCompanyRequest { Name = "级别测试", CustomFields = Values(new { region = "华东", tier = "gold" }) });
+        await PutAsync<CrmFieldDto>(client, $"/api/crm/fields/{tier.Id}", Field("tier", "级别", CustomFieldType.Select, options: ["Gold", "basic"]));
+        Raw((await GetAsync<CrmCompanyDetailDto>(client, $"/api/crm/companies/{graded.Id}")).Company.CustomFields)["tier"].Should().Be("\"Gold\"");
+        await PutAsync<CrmFieldDto>(client, $"/api/crm/fields/{tier.Id}", Field("tier", "级别", CustomFieldType.Select, options: ["basic"]));
+        (await GetAsync<CrmCompanyDetailDto>(client, $"/api/crm/companies/{graded.Id}")).Company.CustomFields.Should().NotContainKey("tier");
+        (await client.DeleteAsync(new Uri($"/api/crm/companies/{graded.Id}", UriKind.Relative), Ct)).IsSuccessStatusCode.Should().BeTrue();
+        (await client.DeleteAsync(new Uri($"/api/crm/fields/{tier.Id}", UriKind.Relative), Ct)).IsSuccessStatusCode.Should().BeTrue();
+
+        // 删除选项会从记录里清掉；改名称、说明不影响已有的值。
+        await PutAsync<CrmFieldDto>(client, $"/api/crm/fields/{channels.Id}", Field("channels", "销售渠道", CustomFieldType.MultiSelect, options: ["线上", "代理"]));
+        await PutAsync<CrmFieldDto>(client, $"/api/crm/fields/{region.Id}", Field("region", "区域", CustomFieldType.Select, required: true, options: ["华东", "华北"]));
         var detail = await GetAsync<CrmCompanyDetailDto>(client, $"/api/crm/companies/{company.Id}");
         Raw(detail.Company.CustomFields).Should().BeEquivalentTo(new Dictionary<string, string> { ["channels"] = "[\"线上\"]" });
         detail.Company.UpdatedAt.Should().BeCloseTo(replaced.UpdatedAt, TimeSpan.FromMilliseconds(1));
 
         // 标识、类型创建后不能改。
-        (await Problem(client.PutAsJsonAsync($"/api/crm/fields/{employees.Id}", Field("staff", "员工数", CrmFieldType.Number), PlatformJson.Options, Ct))).Should().Be((400, "validation_failed"));
-        (await Problem(client.PutAsJsonAsync($"/api/crm/fields/{employees.Id}", Field("employees", "员工数", CrmFieldType.Text), PlatformJson.Options, Ct))).Should().Be((400, "validation_failed"));
+        (await Problem(client.PutAsJsonAsync($"/api/crm/fields/{employees.Id}", Field("staff", "员工数", CustomFieldType.Number), PlatformJson.Options, Ct))).Should().Be((400, "validation_failed"));
+        (await Problem(client.PutAsJsonAsync($"/api/crm/fields/{employees.Id}", Field("employees", "员工数", CustomFieldType.Text), PlatformJson.Options, Ct))).Should().Be((400, "validation_failed"));
 
         // 删除字段时清除所有记录里的值。
         await PutAsync<CrmCompanyDto>(client, $"/api/crm/companies/{company.Id}", new SaveCrmCompanyRequest
@@ -117,21 +128,21 @@ public sealed class CrmCustomFieldTests(PostgresFixture postgres) : IntegrationT
         var roles = await GetAsync<List<RoleDto>>(ownerClient, "/api/roles");
         using var viewer = Client(await AddMemberAsync(ownerClient, "viewer@example.com", roles.Single(r => r.Key == "viewer").Id));
         using var member = Client(await AddMemberAsync(ownerClient, "member@example.com", roles.Single(r => r.Key == "member").Id));
-        var field = await PostAsync<CrmFieldDto>(ownerClient, "/api/crm/fields", Field("region", "区域", CrmFieldType.Text));
+        var field = await PostAsync<CrmFieldDto>(ownerClient, "/api/crm/fields", Field("region", "区域", CustomFieldType.Text));
 
         (await GetAsync<List<CrmFieldDto>>(viewer, "/api/crm/fields")).Should().ContainSingle();
-        (await viewer.PostAsJsonAsync("/api/crm/fields", Field("level", "等级", CrmFieldType.Text), PlatformJson.Options, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await viewer.PostAsJsonAsync("/api/crm/fields", Field("level", "等级", CustomFieldType.Text), PlatformJson.Options, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await member.DeleteAsync(new Uri($"/api/crm/fields/{field.Id}", UriKind.Relative), Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Import(viewer, "客户.csv", "名称\n星火\n", CrmRecordType.Company, ["name"])).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         var other = await RegisterAsync("other@example.com", "别的空间");
         using var otherClient = Client(other.AccessToken);
         (await GetAsync<List<CrmFieldDto>>(otherClient, "/api/crm/fields")).Should().BeEmpty();
-        (await otherClient.PutAsJsonAsync($"/api/crm/fields/{field.Id}", Field("region", "地区", CrmFieldType.Text), PlatformJson.Options, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await otherClient.PutAsJsonAsync($"/api/crm/fields/{field.Id}", Field("region", "地区", CustomFieldType.Text), PlatformJson.Options, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await otherClient.DeleteAsync(new Uri($"/api/crm/fields/{field.Id}", UriKind.Relative), Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         // 另一个空间的同名字段互不影响，那边的记录也不认这边的字段。
-        await PostAsync<CrmFieldDto>(otherClient, "/api/crm/fields", Field("region", "区域", CrmFieldType.Number));
+        await PostAsync<CrmFieldDto>(otherClient, "/api/crm/fields", Field("region", "区域", CustomFieldType.Number));
         var rejected = await otherClient.PostAsJsonAsync("/api/crm/companies", new SaveCrmCompanyRequest { Name = "x", CustomFields = Values(new { region = "华东" }) }, PlatformJson.Options, Ct);
         (await ErrorsAsync(rejected)).Should().ContainKey("customFields.region");
     }
@@ -141,9 +152,9 @@ public sealed class CrmCustomFieldTests(PostgresFixture postgres) : IntegrationT
     {
         var auth = await RegisterAsync();
         using var client = Client(auth.AccessToken);
-        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("wechat", "微信", CrmFieldType.Text, recordType: CrmRecordType.Contact));
-        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("level", "级别", CrmFieldType.Select, recordType: CrmRecordType.Contact, options: ["决策人", "使用者"]));
-        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("source", "来源", CrmFieldType.Select, recordType: CrmRecordType.Deal, required: true, options: ["官网", "展会"]));
+        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("wechat", "微信", CustomFieldType.Text, recordType: CrmRecordType.Contact));
+        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("level", "级别", CustomFieldType.Select, recordType: CrmRecordType.Contact, options: ["决策人", "使用者"]));
+        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("source", "来源", CustomFieldType.Select, recordType: CrmRecordType.Deal, required: true, options: ["官网", "展会"]));
 
         var fields = await InvokeAsync(client, "crm.list_fields", new { recordType = "contact" });
         fields.EnumerateArray().Select(f => f.GetProperty("key").GetString()).Should().Equal("wechat", "level");
@@ -175,8 +186,8 @@ public sealed class CrmCustomFieldTests(PostgresFixture postgres) : IntegrationT
     {
         var auth = await RegisterAsync();
         using var client = Client(auth.AccessToken);
-        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("region", "区域", CrmFieldType.Select, options: ["华东", "华南"]));
-        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("employees", "员工数", CrmFieldType.Number));
+        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("region", "区域", CustomFieldType.Select, options: ["华东", "华南"]));
+        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("employees", "员工数", CustomFieldType.Number));
         var existing = await PostAsync<CrmCompanyDto>(client, "/api/crm/companies", new SaveCrmCompanyRequest { Name = "云帆物流", Industry = "运输", Tags = ["老客户"] });
         const string csv = """
             公司名称,行业,电话,标签,负责人,区域,员工数,无关列
@@ -234,7 +245,7 @@ public sealed class CrmCustomFieldTests(PostgresFixture postgres) : IntegrationT
     {
         var auth = await RegisterAsync();
         using var client = Client(auth.AccessToken);
-        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("wechat", "微信", CrmFieldType.Text, recordType: CrmRecordType.Contact));
+        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("wechat", "微信", CustomFieldType.Text, recordType: CrmRecordType.Contact));
         var company = await PostAsync<CrmCompanyDto>(client, "/api/crm/companies", new SaveCrmCompanyRequest { Name = "星火科技" });
         var other = await PostAsync<CrmCompanyDto>(client, "/api/crm/companies", new SaveCrmCompanyRequest { Name = "旧东家" });
         var wang = await PostAsync<CrmContactDto>(client, "/api/crm/contacts", new SaveCrmContactRequest { Name = "王经理", Email = "wang@example.com", CompanyId = other.Id });
@@ -271,7 +282,7 @@ public sealed class CrmCustomFieldTests(PostgresFixture postgres) : IntegrationT
         (await GetAsync<CrmDealDetailDto>(client, $"/api/crm/deals/{oldDeal.Id}")).Deal.ContactId.Should().BeNull();
 
         // 客户有必填字段时不能自动新建。
-        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("region", "区域", CrmFieldType.Text, required: true));
+        await PostAsync<CrmFieldDto>(client, "/api/crm/fields", Field("region", "区域", CustomFieldType.Text, required: true));
         var blocked = await ImportAsync(client, "联系人.csv", "姓名,公司\n孙工,新客户乙\n", CrmRecordType.Contact, ["name", "company"], createMissingCompanies: true);
         blocked.Failed.Should().Be(1);
         blocked.Errors[0].Message.Should().Contain("必填字段（区域）");
@@ -280,7 +291,7 @@ public sealed class CrmCustomFieldTests(PostgresFixture postgres) : IntegrationT
     private static SaveCrmFieldRequest Field(
         string key,
         string label,
-        CrmFieldType type,
+        CustomFieldType type,
         CrmRecordType recordType = CrmRecordType.Company,
         bool required = false,
         string[]? options = null) => new()

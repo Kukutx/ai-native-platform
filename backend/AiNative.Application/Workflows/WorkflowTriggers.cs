@@ -34,7 +34,7 @@ internal sealed class WorkflowTriggers(
     TimeProvider clock,
     ILogger<WorkflowTriggers> logger) : IPlatformEvents
 {
-    public async Task PublishAsync(string eventType, Guid subjectId, Func<Task<object>> payload, CancellationToken cancellationToken = default)
+    public async Task PublishAsync(string eventType, Guid subjectId, Func<Task<object>> payload, string? requiredFeature, CancellationToken cancellationToken)
     {
         if (!tenant.HasTenant)
         {
@@ -46,19 +46,19 @@ internal sealed class WorkflowTriggers(
         {
             await unitOfWork.RunAsync(async () =>
             {
-                await PublishInTransactionAsync(eventType, subjectId, payload, cancellationToken).ConfigureAwait(false);
+                await PublishInTransactionAsync(eventType, subjectId, payload, requiredFeature, cancellationToken).ConfigureAwait(false);
                 return Unit.Value;
             }, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        await PublishInTransactionAsync(eventType, subjectId, payload, cancellationToken).ConfigureAwait(false);
+        await PublishInTransactionAsync(eventType, subjectId, payload, requiredFeature, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task PublishInTransactionAsync(string eventType, Guid subjectId, Func<Task<object>> payload, CancellationToken cancellationToken)
+    private async Task PublishInTransactionAsync(string eventType, Guid subjectId, Func<Task<object>> payload, string? requiredFeature, CancellationToken cancellationToken)
     {
         var resumed = await ResumeWaitingAsync(eventType, subjectId, cancellationToken).ConfigureAwait(false);
-        var started = await StartSubscribedAsync(eventType, payload, cancellationToken).ConfigureAwait(false);
+        var started = await StartSubscribedAsync(eventType, payload, requiredFeature, cancellationToken).ConfigureAwait(false);
         if (resumed || started)
         {
             postCommit.Enqueue(_ =>
@@ -109,7 +109,7 @@ internal sealed class WorkflowTriggers(
         return true;
     }
 
-    private async Task<bool> StartSubscribedAsync(string eventType, Func<Task<object>> payload, CancellationToken cancellationToken)
+    private async Task<bool> StartSubscribedAsync(string eventType, Func<Task<object>> payload, string? requiredFeature, CancellationToken cancellationToken)
     {
         if (catalog.FindEvent(eventType) is not { } definition
             || !await modules.IsEnabledAsync(WorkflowsModule.ModuleKey, cancellationToken).ConfigureAwait(false))
@@ -153,7 +153,7 @@ internal sealed class WorkflowTriggers(
             var workflow = await db.Workflows.AsNoTracking()
                 .FirstOrDefaultAsync(w => w.Id == workflowId && w.IsEnabled && w.TriggerKind == WorkflowTriggerKind.Event && w.EventType == eventType, cancellationToken)
                 .ConfigureAwait(false);
-            if (workflow is null || !await OwnerCanReceiveAsync(workflow, definition, ownerGrants, cancellationToken).ConfigureAwait(false))
+            if (workflow is null || !await OwnerCanReceiveAsync(workflow, definition, requiredFeature, ownerGrants, cancellationToken).ConfigureAwait(false))
             {
                 continue;
             }
@@ -177,7 +177,7 @@ internal sealed class WorkflowTriggers(
                 continue;
             }
 
-            var run = WorkflowRuns.Create(workflow, WorkflowTriggerKind.Event, eventType, tenant.Actor, data.Value, default, scope);
+            var run = WorkflowRuns.Create(workflow, WorkflowTriggerKind.Event, eventType, tenant.Actor, data.Value, default, scope, requiredFeature is null ? null : [requiredFeature]);
             db.WorkflowRuns.Add(run);
             changes.Publish(RealtimeEntities.WorkflowRun, run.Id, RealtimeChangeKind.Created);
             started = true;
@@ -196,14 +196,15 @@ internal sealed class WorkflowTriggers(
     /// 载荷里是所有者能看到的业务数据，所以每次触发都按所有者当前的权限复查：
     /// 保存工作流之后被收回事件权限、离开空间或被停用的所有者，不再收到这类事件。
     /// </summary>
-    private async Task<bool> OwnerCanReceiveAsync(Workflow workflow, PlatformEventDefinition definition, Dictionary<Actor, bool> cache, CancellationToken cancellationToken)
+    private async Task<bool> OwnerCanReceiveAsync(Workflow workflow, PlatformEventDefinition definition, string? requiredFeature, Dictionary<Actor, bool> cache, CancellationToken cancellationToken)
     {
         if (!cache.TryGetValue(workflow.Owner, out var granted))
         {
             try
             {
                 var principal = await owners.ResolveAsync(workflow.Owner, tenant.TenantId, cancellationToken).ConfigureAwait(false);
-                granted = FeatureMatcher.IsGranted(principal.Features, definition.RequiredFeature);
+                granted = FeatureMatcher.IsGranted(principal.Features, definition.RequiredFeature)
+                          && (requiredFeature is null || FeatureMatcher.IsGranted(principal.Features, requiredFeature));
             }
             catch (WorkflowRunException)
             {

@@ -41,6 +41,11 @@ public sealed record WakeupItem
     public Guid? ApprovalId { get; init; }
 
     public DateTimeOffset RequestedAt { get; init; }
+
+    /// <summary>
+    /// 原因里涉及限制访问的内容时，看它还需要的权限；智能体处理它的那次运行也带上。
+    /// </summary>
+    public IReadOnlyList<string> RestrictedTo { get; init; } = [];
 }
 
 /// <summary>

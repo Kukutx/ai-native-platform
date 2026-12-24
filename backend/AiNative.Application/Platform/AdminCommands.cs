@@ -298,7 +298,13 @@ internal sealed class OrganizationHandlers(IAppDbContext db) :
     private static OrganizationDto ToDto(Organization o) => new(o.Id, o.Name, o.ParentId, o.Path, o.Depth);
 }
 
-internal sealed class ModuleHandlers(IAppDbContext db, IModuleCatalog catalog, ITenantContext tenant, ITransactionLock locks, IChangeFeed changes) :
+internal sealed class ModuleHandlers(
+    IAppDbContext db,
+    IModuleCatalog catalog,
+    IEnumerable<IDynamicFeatureSource> dynamicFeatures,
+    ITenantContext tenant,
+    ITransactionLock locks,
+    IChangeFeed changes) :
     IRequestHandler<ListModulesQuery, IReadOnlyList<ModuleDto>>,
     IRequestHandler<SetModuleEnabledCommand, ModuleDto>
 {
@@ -306,7 +312,13 @@ internal sealed class ModuleHandlers(IAppDbContext db, IModuleCatalog catalog, I
     {
         var overrides = await db.TenantModules.AsNoTracking().ToDictionaryAsync(m => m.ModuleKey, m => m.Enabled, cancellationToken).ConfigureAwait(false);
         var enabled = catalog.ResolveEnabled(overrides);
-        return [.. catalog.Modules.Select(m => ToDto(m, enabled.Contains(m.Key)))];
+        var extra = new List<FeatureDefinition>();
+        foreach (var source in dynamicFeatures.Where(s => enabled.Contains(s.ModuleKey)))
+        {
+            extra.AddRange(await source.GetAsync(cancellationToken).ConfigureAwait(false));
+        }
+
+        return [.. catalog.Modules.Select(m => ToDto(m, enabled.Contains(m.Key), extra.Where(f => f.ModuleKey == m.Key)))];
     }
 
     /// <summary>
@@ -356,6 +368,6 @@ internal sealed class ModuleHandlers(IAppDbContext db, IModuleCatalog catalog, I
         return ToDto(module, catalog.ResolveEnabled(overrides).Contains(module.Key));
     }
 
-    private static ModuleDto ToDto(IPlatformModule m, bool enabled)
-        => new(m.Key, m.Name, m.Description, m.IsCore, enabled, [.. m.Features.Select(f => new FeatureDto(f.Key, f.Name, f.ModuleKey))], m.DependsOn);
+    private static ModuleDto ToDto(IPlatformModule m, bool enabled, IEnumerable<FeatureDefinition>? extra = null)
+        => new(m.Key, m.Name, m.Description, m.IsCore, enabled, [.. m.Features.Concat(extra ?? []).Select(f => new FeatureDto(f.Key, f.Name, f.ModuleKey))], m.DependsOn);
 }

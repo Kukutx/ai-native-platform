@@ -19,6 +19,11 @@ public sealed class Conversation : TenantEntity
     /// 带给模型的历史从哪个序号开始，之前的只在界面上显示。
     /// </summary>
     public int HistoryFromSeq { get; set; }
+
+    /// <summary>
+    /// 这段对话读到过的限制访问的内容需要哪些权限，交给智能体或工作流时一起带上。
+    /// </summary>
+    public List<string> RestrictedTo { get; set; } = [];
 }
 
 /// <summary>

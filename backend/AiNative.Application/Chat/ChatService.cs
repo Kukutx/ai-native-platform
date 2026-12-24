@@ -209,8 +209,11 @@ internal sealed class ChatTurnRunner(
                     cancellationToken).ConfigureAwait(false);
                 var result = action is null
                     ? new ActionInvocationResult(ActionInvocationStatus.NotFound, Error: $"没有名为 {call.Name} 的工具。")
-                    : await ActionToolset.InvokeAsync(scopes, tenant.TenantId, tenant.Actor, tenant.Features, action.Key, call.Arguments, new ActionInvocationOptions { ByModelForMember = true }, cancellationToken)
+                    : await ActionToolset.InvokeAsync(scopes, tenant.TenantId, tenant.Actor, tenant.Features, action.Key, call.Arguments, new ActionInvocationOptions { ByModelForMember = true, RestrictedTo = conversation.RestrictedTo }, cancellationToken)
                         .ConfigureAwait(false);
+
+                // 对话只有本人能看，标记是为了交接：模型据此叫醒智能体、启动工作流时，那边的记录要带上同样的限制。
+                conversation.RestrictedTo = RestrictedAccess.Union(conversation.RestrictedTo, result.RestrictedTo);
                 var formatted = ActionToolset.FormatForModel(result);
                 await output.WriteAsync(
                     new ChatStreamEvent("tool_result", CallId: call.CallId, ActionKey: actionKey, Data: PlatformJson.Parse(formatted)),

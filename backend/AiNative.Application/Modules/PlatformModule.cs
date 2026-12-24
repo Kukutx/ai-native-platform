@@ -125,6 +125,17 @@ public sealed class ModuleCatalog(IEnumerable<IPlatformModule> modules) : IModul
 }
 
 /// <summary>
+/// 运行时才知道的功能权限（例如限制访问的业务对象各有一对），补充模块声明的固定权限，显示在权限清单里。
+/// 只应返回当前身份自己看得到的部分。实现类放进已注册的程序集即可被扫描（按作用域注册）。
+/// </summary>
+public interface IDynamicFeatureSource
+{
+    string ModuleKey { get; }
+
+    Task<IReadOnlyList<FeatureDefinition>> GetAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
 /// 当前租户的模块启用状态（按请求缓存）。
 /// </summary>
 public interface IModuleAccess

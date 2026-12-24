@@ -12,41 +12,11 @@ public enum CrmRecordType
     Deal = 2,
 }
 
-public enum CrmFieldType
-{
-    /// <summary>
-    /// 一行文字。
-    /// </summary>
-    Text = 0,
-
-    Number = 1,
-
-    /// <summary>
-    /// 日期，存为 yyyy-MM-dd。
-    /// </summary>
-    Date = 2,
-
-    /// <summary>
-    /// 从选项里选一个。
-    /// </summary>
-    Select = 3,
-
-    /// <summary>
-    /// 从选项里选多个。
-    /// </summary>
-    MultiSelect = 4,
-
-    /// <summary>
-    /// 是或否。
-    /// </summary>
-    Checkbox = 5,
-}
-
 /// <summary>
 /// 空间自己定义的客户、联系人或商机字段，例如「客户等级」「所属区域」「合同到期日」。
 /// 值存在记录的 CustomFields 里，按字段标识取用；标识和类型创建后不能改，免得已有的值失去意义。
 /// </summary>
-public sealed class CrmFieldDefinition : TenantEntity
+public sealed class CrmFieldDefinition : TenantEntity, ICustomField
 {
     public CrmRecordType RecordType { get; set; }
 
@@ -60,12 +30,14 @@ public sealed class CrmFieldDefinition : TenantEntity
     /// </summary>
     public required string Label { get; set; }
 
-    public CrmFieldType Type { get; set; }
+    public CustomFieldType Type { get; set; }
 
     /// <summary>
     /// 单选、多选的选项。
     /// </summary>
     public List<string> Options { get; set; } = [];
+
+    IReadOnlyList<string> ICustomField.Options => Options;
 
     public bool Required { get; set; }
 

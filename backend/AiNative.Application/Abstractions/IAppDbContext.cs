@@ -8,6 +8,7 @@ using AiNative.Domain.Identity;
 using AiNative.Domain.Integrations;
 using AiNative.Domain.Knowledge;
 using AiNative.Domain.Modules;
+using AiNative.Domain.Objects;
 using AiNative.Domain.Projects;
 using AiNative.Domain.Tenancy;
 using AiNative.Domain.Work;
@@ -105,6 +106,10 @@ public interface IAppDbContext
     DbSet<ProjectMember> ProjectMembers { get; }
 
     DbSet<AnalyticsReport> AnalyticsReports { get; }
+
+    DbSet<ObjectDefinition> ObjectDefinitions { get; }
+
+    DbSet<ObjectRecord> ObjectRecords { get; }
 
     DbSet<TenantSecret> TenantSecrets { get; }
 

@@ -16,6 +16,7 @@ export const navigation: NavigationEntry[] = [
   { href: '/projects', label: '项目', icon: Icons.project, feature: 'projects.view' },
   { href: '/crm', label: '客户', icon: Icons.crm, feature: 'crm.view' },
   { href: '/erp', label: '进销存', icon: Icons.product, feature: 'erp.view' },
+  { href: '/objects', label: '业务对象', icon: Icons.objects, feature: 'objects.view' },
   { href: '/knowledge', label: '知识库', icon: Icons.knowledge, feature: 'knowledge.view' },
   { href: '/analytics', label: '经营分析', icon: Icons.analytics, feature: 'analytics.view' },
   { href: '/workflows', label: '自动化', icon: Icons.workflow, feature: 'workflows.view' },

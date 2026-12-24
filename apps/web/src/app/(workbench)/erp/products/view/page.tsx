@@ -16,6 +16,7 @@ import { InfoRow } from '@/components/app/info-row';
 import { MovementTable } from '@/features/erp/movement-table';
 import { ProductFormDialog } from '@/features/erp/product-form-dialog';
 import { AdjustStockDialog, TransferStockDialog } from '@/features/erp/stock-dialogs';
+import { RelatedRecords } from '@/features/objects/related-records';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { api } from '@/lib/api';
 import { formatAmount, formatQuantity, formatTime } from '@/lib/labels';
@@ -163,40 +164,43 @@ function ProductDetail() {
             </CardContent>
           </Card>
         </div>
-        <Card className='h-fit'>
-          <CardHeader>
-            <CardTitle>资料</CardTitle>
-          </CardHeader>
-          <CardContent className='space-y-3 text-sm'>
-            <InfoRow icon={Icons.tag} label='分类'>
-              {product.category || null}
-            </InfoRow>
-            <InfoRow icon={Icons.product} label='单位'>
-              {product.unit}
-            </InfoRow>
-            <InfoRow icon={Icons.creditCard} label='售价'>
-              <span className='tabular-nums'>{formatAmount(product.price, product.currency)}</span>
-            </InfoRow>
-            <InfoRow icon={Icons.billing} label='采购价'>
-              <span className='tabular-nums'>{formatAmount(product.cost, product.currency)}</span>
-            </InfoRow>
-            {product.trackInventory ? (
-              <>
-                <InfoRow icon={Icons.chartLine} label='平均成本'>
-                  {product.averageCost !== undefined ? <span className='tabular-nums'>{formatAmount(product.averageCost, product.currency)}</span> : null}
-                </InfoRow>
-                <InfoRow icon={Icons.receipt} label='库存金额'>
-                  <span className='tabular-nums'>{formatAmount(product.stockValue, product.currency)}</span>
-                </InfoRow>
-              </>
-            ) : null}
-            <InfoRow icon={Icons.warning} label='提醒线'>
-              {product.trackInventory ? (product.reorderPoint !== undefined ? formatQuantity(product.reorderPoint, product.unit) : '不提醒') : '不管理库存'}
-            </InfoRow>
-            {product.description ? <p className='border-t pt-3 whitespace-pre-wrap'>{product.description}</p> : null}
-            <p className='text-muted-foreground border-t pt-3 text-xs'>更新于 {formatTime(product.updatedAt)}</p>
-          </CardContent>
-        </Card>
+        <div className='space-y-6'>
+          <Card>
+            <CardHeader>
+              <CardTitle>资料</CardTitle>
+            </CardHeader>
+            <CardContent className='space-y-3 text-sm'>
+              <InfoRow icon={Icons.tag} label='分类'>
+                {product.category || null}
+              </InfoRow>
+              <InfoRow icon={Icons.product} label='单位'>
+                {product.unit}
+              </InfoRow>
+              <InfoRow icon={Icons.creditCard} label='售价'>
+                <span className='tabular-nums'>{formatAmount(product.price, product.currency)}</span>
+              </InfoRow>
+              <InfoRow icon={Icons.billing} label='采购价'>
+                <span className='tabular-nums'>{formatAmount(product.cost, product.currency)}</span>
+              </InfoRow>
+              {product.trackInventory ? (
+                <>
+                  <InfoRow icon={Icons.chartLine} label='平均成本'>
+                    {product.averageCost !== undefined ? <span className='tabular-nums'>{formatAmount(product.averageCost, product.currency)}</span> : null}
+                  </InfoRow>
+                  <InfoRow icon={Icons.receipt} label='库存金额'>
+                    <span className='tabular-nums'>{formatAmount(product.stockValue, product.currency)}</span>
+                  </InfoRow>
+                </>
+              ) : null}
+              <InfoRow icon={Icons.warning} label='提醒线'>
+                {product.trackInventory ? (product.reorderPoint !== undefined ? formatQuantity(product.reorderPoint, product.unit) : '不提醒') : '不管理库存'}
+              </InfoRow>
+              {product.description ? <p className='border-t pt-3 whitespace-pre-wrap'>{product.description}</p> : null}
+              <p className='text-muted-foreground border-t pt-3 text-xs'>更新于 {formatTime(product.updatedAt)}</p>
+            </CardContent>
+          </Card>
+          <RelatedRecords target='erp_product' id={product.id} name={product.name} />
+        </div>
       </div>
       <ProductFormDialog open={editing} product={product} onOpenChange={setEditing} />
       <AdjustStockDialog open={!!adjusting} product={product} warehouseId={adjusting?.warehouseId} onOpenChange={(open) => !open && setAdjusting(null)} />

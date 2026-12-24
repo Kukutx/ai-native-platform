@@ -70,6 +70,7 @@ public sealed record WakeupDto(
     Guid? RunId,
     DateTimeOffset CreatedAt);
 
+/// <param name="ContentHidden">过程里有限制访问的内容而当前身份看不了：总结、错误、过程和唤醒原因都不给出。</param>
 public sealed record RunDto(
     Guid Id,
     Guid AgentId,
@@ -87,6 +88,7 @@ public sealed record RunDto(
     int Steps,
     string? Summary,
     string? Error,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    bool ContentHidden);
 
 public sealed record RunDetailDto(RunDto Run, IReadOnlyList<RunEventDto> Events, WakeupDto? Wakeup);

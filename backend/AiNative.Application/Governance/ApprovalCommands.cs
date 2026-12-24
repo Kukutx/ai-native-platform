@@ -7,6 +7,7 @@ using AiNative.Application.Common;
 using AiNative.Application.Modules;
 using AiNative.Application.Realtime;
 using AiNative.Application.Tenancy;
+using AiNative.Contracts.Common;
 using AiNative.Contracts.Governance;
 using AiNative.Domain.Agents;
 using AiNative.Domain.Common;
@@ -33,34 +34,39 @@ public sealed class DecideApprovalCommandValidator : AbstractValidator<DecideApp
 
 internal static class ApprovalMapping
 {
+    /// <param name="reveal">能不能给出这张审批单的内容。</param>
     public static async Task<IReadOnlyList<ApprovalDto>> ToDtosAsync(
         IAppDbContext db,
         IActionInvoker actions,
         IReadOnlyList<Approval> approvals,
+        Func<Approval, bool> reveal,
         CancellationToken cancellationToken)
     {
         var actors = await ActorNames.ResolveAsync(db, approvals.Select(a => a.RequestedBy), cancellationToken).ConfigureAwait(false);
         var titles = approvals.Count == 0
             ? new Dictionary<string, string>()
             : (await actions.GetAllAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(a => a.Key, a => a.Title, StringComparer.Ordinal);
-        return [.. approvals.Select(a => new ApprovalDto(
-            a.Id,
-            a.ActionKey,
-            titles.GetValueOrDefault(a.ActionKey, a.ActionKey),
-            PlatformJson.Parse(a.InputJson),
-            a.Rationale,
-            actors(a.RequestedBy),
-            a.RunId,
-            a.WorkItemId,
-            a.WorkflowRunId,
-            a.Status,
-            a.DecidedByUserId,
-            a.DecidedAt,
-            a.DecisionNote,
-            a.ResultJson is null ? null : PlatformJson.Parse(a.ResultJson),
-            a.ExecutionError,
-            a.CreatedAt))];
+        return [.. approvals.Select(a => (Approval: a, Visible: reveal(a))).Select(x => ToDto(x.Approval, x.Visible, titles.GetValueOrDefault(x.Approval.ActionKey, x.Approval.ActionKey), actors))];
     }
+
+    private static ApprovalDto ToDto(Approval a, bool visible, string title, Func<Actor, ActorDto> actors) => new(
+        a.Id,
+        a.ActionKey,
+        title,
+        PlatformJson.Parse(visible ? a.InputJson : "{}"),
+        visible ? a.Rationale : null,
+        actors(a.RequestedBy),
+        a.RunId,
+        a.WorkItemId,
+        a.WorkflowRunId,
+        a.Status,
+        a.DecidedByUserId,
+        a.DecidedAt,
+        visible ? a.DecisionNote : null,
+        !visible || a.ResultJson is null ? null : PlatformJson.Parse(a.ResultJson),
+        visible ? a.ExecutionError : null,
+        a.CreatedAt,
+        !visible);
 }
 
 /// <summary>
@@ -76,7 +82,9 @@ public static class ApprovalEvents
         return services.GetRequiredService<IPlatformEvents>().PublishAsync(PlatformEventKeys.ApprovalDecided, approvalId, async () =>
         {
             var approval = await db.Approvals.AsNoTracking().FirstAsync(a => a.Id == approvalId, cancellationToken).ConfigureAwait(false);
-            var dto = (await ApprovalMapping.ToDtosAsync(db, actions, [approval], cancellationToken).ConfigureAwait(false))[0];
+
+            // 订阅这个事件的工作流各有各的所有者，限制访问的内容一律不放进载荷。
+            var dto = (await ApprovalMapping.ToDtosAsync(db, actions, [approval], a => a.RestrictedTo.Count == 0, cancellationToken).ConfigureAwait(false))[0];
             var actors = await ActorNames.ResolveAsync(db, [tenant.Actor], cancellationToken).ConfigureAwait(false);
             return new Dictionary<string, object?> { ["approval"] = dto, ["actor"] = actors(tenant.Actor) };
         }, cancellationToken);
@@ -103,6 +111,7 @@ public static class ApprovalEvents
                     ApprovalId = approval.Id,
                     WorkItemId = approval.WorkItemId,
                     RequestedAt = services.GetRequiredService<TimeProvider>().GetUtcNow(),
+                    RestrictedTo = approval.RestrictedTo,
                 },
                 services.GetRequiredService<ITenantContext>().Actor,
                 idempotencyKey,
@@ -119,6 +128,7 @@ internal sealed class ApprovalHandlers(
     IActionInvoker actions,
     ITenantContext tenant,
     ITenantScopeFactory scopes,
+    RestrictedAccess restricted,
     IServiceProvider services,
     IClusterNode node,
     TimeProvider clock) :
@@ -134,7 +144,7 @@ internal sealed class ApprovalHandlers(
         }
 
         var approvals = await query.OrderByDescending(a => a.CreatedAt).Take(200).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return await ApprovalMapping.ToDtosAsync(db, actions, approvals, cancellationToken).ConfigureAwait(false);
+        return await ApprovalMapping.ToDtosAsync(db, actions, approvals, a => restricted.Reveal(a.RestrictedTo), cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<ApprovalDto> HandleAsync(DecideApprovalCommand request, CancellationToken cancellationToken)
@@ -145,6 +155,12 @@ internal sealed class ApprovalHandlers(
         if (approval.Status != ApprovalStatus.Pending)
         {
             throw new ConflictException("approval.already_decided", "该审批已经处理过。");
+        }
+
+        // 看不到内容就没法判断该不该批。
+        if (!restricted.Reveal(approval.RestrictedTo))
+        {
+            throw new ForbiddenException("这张审批单涉及限制访问的内容，需要由能查看它的人处理。");
         }
 
         approval.Decide(request.Request.Approve, userId, request.Request.Note?.Trim(), clock.GetUtcNow());
@@ -182,6 +198,7 @@ internal sealed class ApprovalHandlers(
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(a => a.ResultJson, approval.ResultJson)
                     .SetProperty(a => a.ExecutionError, approval.ExecutionError)
+                    .SetProperty(a => a.RestrictedTo, approval.RestrictedTo)
                     .SetProperty(a => a.UpdatedAt, clock.GetUtcNow()), cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -191,7 +208,7 @@ internal sealed class ApprovalHandlers(
             : "被拒绝";
         var note = string.IsNullOrWhiteSpace(approval.DecisionNote) ? string.Empty : $"（审批意见：{approval.DecisionNote}）";
         await ApprovalEvents.AnnounceAsync(services, approval, verdict + note, $"approval:{approval.Id}", cancellationToken).ConfigureAwait(false);
-        var dtos = await ApprovalMapping.ToDtosAsync(db, actions, [approval], cancellationToken).ConfigureAwait(false);
+        var dtos = await ApprovalMapping.ToDtosAsync(db, actions, [approval], a => restricted.Reveal(a.RestrictedTo), cancellationToken).ConfigureAwait(false);
         return dtos[0];
     }
 
@@ -216,8 +233,16 @@ internal sealed class ApprovalHandlers(
                 features,
                 approval.ActionKey,
                 JsonSerializer.Deserialize<Dictionary<string, object?>>(approval.InputJson, PlatformJson.Options),
-                new ActionInvocationOptions { RunId = approval.RunId, WorkItemId = approval.WorkItemId, WorkflowRunId = approval.WorkflowRunId, ApprovedBy = approverId },
+                new ActionInvocationOptions
+                {
+                    RunId = approval.RunId,
+                    WorkItemId = approval.WorkItemId,
+                    WorkflowRunId = approval.WorkflowRunId,
+                    ApprovedBy = approverId,
+                    RestrictedTo = approval.RestrictedTo,
+                },
                 cancellationToken).ConfigureAwait(false);
+            approval.RestrictedTo = RestrictedAccess.Union(approval.RestrictedTo, result.RestrictedTo);
             if (result.IsSuccess)
             {
                 // 没有输出的动作也写入 JSON null：ResultJson 与 ExecutionError 都为空只表示"执行结果没有写回"。

@@ -47,7 +47,8 @@ internal static class WorkflowMapping
         WebhookToken = canManage ? workflow.WebhookToken : null,
     };
 
-    public static WorkflowRunSummaryDto ToSummary(this WorkflowRun run, Func<Actor, ActorDto> actors) => new(
+    /// <param name="visible">当前身份能看触发数据、步骤的输入输出和错误。</param>
+    public static WorkflowRunSummaryDto ToSummary(this WorkflowRun run, Func<Actor, ActorDto> actors, bool visible) => new(
         run.Id,
         run.WorkflowId,
         run.WorkflowName,
@@ -57,25 +58,26 @@ internal static class WorkflowMapping
         actors(run.TriggeredBy),
         run.CurrentStep,
         run.Steps.Count,
-        run.Error,
+        visible ? run.Error : null,
         run.CreatedAt,
         run.StartedAt,
-        run.FinishedAt);
+        run.FinishedAt,
+        !visible);
 
-    public static WorkflowRunStepDto ToDto(this WorkflowRunStep step) => new(
+    public static WorkflowRunStepDto ToDto(this WorkflowRunStep step, bool visible) => new(
         step.Index,
         step.Path,
         step.StepKey,
         step.Name,
         step.Kind,
         step.Status,
-        step.InputJson is null ? null : PlatformJson.Parse(step.InputJson),
-        step.OutputJson is null ? null : PlatformJson.Parse(step.OutputJson),
-        step.Error,
+        !visible || step.InputJson is null ? null : PlatformJson.Parse(step.InputJson),
+        !visible || step.OutputJson is null ? null : PlatformJson.Parse(step.OutputJson),
+        visible ? step.Error : null,
         step.StartedAt,
         step.FinishedAt);
 
-    public static async Task<IReadOnlyList<WorkflowDto>> ToDtosAsync(IAppDbContext db, ITenantContext tenant, IReadOnlyList<Workflow> workflows, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<WorkflowDto>> ToDtosAsync(IAppDbContext db, ITenantContext tenant, RestrictedAccess restricted, IReadOnlyList<Workflow> workflows, CancellationToken cancellationToken)
     {
         var ids = workflows.Select(w => w.Id).ToList();
         var lastRuns = ids.Count == 0
@@ -92,7 +94,7 @@ internal static class WorkflowMapping
             cancellationToken).ConfigureAwait(false);
         var byWorkflow = lastRuns.ToDictionary(r => r.WorkflowId);
         var canManage = tenant.Can(Features.Workflows.Manage);
-        return [.. workflows.Select(w => w.ToDto(actors, byWorkflow.TryGetValue(w.Id, out var run) ? run.ToSummary(actors) : null, canManage))];
+        return [.. workflows.Select(w => w.ToDto(actors, byWorkflow.TryGetValue(w.Id, out var run) ? run.ToSummary(actors, restricted.Reveal(run.RestrictedTo)) : null, canManage))];
     }
 }
 
@@ -101,6 +103,7 @@ internal static class WorkflowRuns
     /// <summary>
     /// 新建一次运行：保存定义快照与运行身份；在另一个工作流的步骤里引发时记录来源与层数。
     /// </summary>
+    /// <param name="restrictedTo">触发数据或参数里已经有限制访问的内容时，看它还需要的权限。</param>
     public static WorkflowRun Create(
         Workflow workflow,
         WorkflowTriggerKind kind,
@@ -108,7 +111,8 @@ internal static class WorkflowRuns
         Actor triggeredBy,
         JsonElement trigger,
         JsonElement input,
-        WorkflowExecutionScope scope) => new()
+        WorkflowExecutionScope scope,
+        IEnumerable<string>? restrictedTo = null) => new()
         {
             WorkflowId = workflow.Id,
             WorkflowVersion = workflow.Version,
@@ -122,6 +126,7 @@ internal static class WorkflowRuns
             InputJson = input.ValueKind == JsonValueKind.Object ? input.GetRawText() : "{}",
             ParentRunId = scope.RunId,
             Depth = scope.ChildDepth,
+            RestrictedTo = [.. restrictedTo ?? []],
         };
 
     public static object ActorPayload(Actor actor, Func<Actor, ActorDto> names)

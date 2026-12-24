@@ -13,7 +13,7 @@ public sealed record ListRunsQuery(Guid? AgentId = null, int Page = 1, int PageS
 [RequireFeature(Features.Runs.View)]
 public sealed record GetRunQuery(Guid Id) : IQuery<RunDetailDto>;
 
-internal sealed class RunQueryHandlers(IAppDbContext db) :
+internal sealed class RunQueryHandlers(IAppDbContext db, RestrictedAccess restricted) :
     IRequestHandler<ListRunsQuery, PagedResult<RunDto>>,
     IRequestHandler<GetRunQuery, RunDetailDto>
 {
@@ -31,23 +31,29 @@ internal sealed class RunQueryHandlers(IAppDbContext db) :
             .Skip((page - 1) * pageSize).Take(pageSize)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var names = await AgentNamesAsync(runs.Select(r => r.AgentId), cancellationToken).ConfigureAwait(false);
-        return new PagedResult<RunDto>([.. runs.Select(r => r.ToDto(names.GetValueOrDefault(r.AgentId, "?")))], total, page, pageSize);
+        return new PagedResult<RunDto>([.. runs.Select(r => r.ToDto(names.GetValueOrDefault(r.AgentId, "?"), restricted.Reveal(r.RestrictedTo)))], total, page, pageSize);
     }
 
     public async Task<RunDetailDto> HandleAsync(GetRunQuery request, CancellationToken cancellationToken)
     {
         var run = await db.HeartbeatRuns.AsNoTracking().FirstOrDefaultAsync(r => r.Id == request.Id, cancellationToken).ConfigureAwait(false)
                   ?? throw new NotFoundException("run", request.Id);
+        var names = await AgentNamesAsync([run.AgentId], cancellationToken).ConfigureAwait(false);
+        var agentName = names.GetValueOrDefault(run.AgentId, "?");
+        if (!restricted.Reveal(run.RestrictedTo))
+        {
+            return new RunDetailDto(run.ToDto(agentName, visible: false), [], null);
+        }
+
         var events = await db.RunEvents.AsNoTracking().Where(e => e.RunId == run.Id).OrderBy(e => e.Seq)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var wakeup = run.WakeupRequestId is { } wakeupId
             ? await db.WakeupRequests.AsNoTracking().FirstOrDefaultAsync(w => w.Id == wakeupId, cancellationToken).ConfigureAwait(false)
             : null;
-        var names = await AgentNamesAsync([run.AgentId], cancellationToken).ConfigureAwait(false);
         return new RunDetailDto(
-            run.ToDto(names.GetValueOrDefault(run.AgentId, "?")),
+            run.ToDto(agentName, visible: true),
             [.. events.Select(e => new RunEventDto(e.RunId, run.AgentId, e.Seq, e.Type, PlatformJson.Parse(e.DataJson), e.CreatedAt))],
-            wakeup?.ToDto());
+            wakeup?.ToDto(restricted));
     }
 
     private async Task<Dictionary<Guid, string>> AgentNamesAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken)

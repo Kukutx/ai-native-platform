@@ -71,6 +71,7 @@ internal sealed class AgentCommandHandlers(
     IModelGateway models,
     IWakeupQueue wakeups,
     ITenantContext tenant,
+    RestrictedAccess restricted,
     IChangeFeed changes,
     TimeProvider clock) :
     IRequestHandler<CreateAgentCommand, AgentDto>,
@@ -166,10 +167,11 @@ internal sealed class AgentCommandHandlers(
             Reason = string.IsNullOrWhiteSpace(request.Request.Reason) ? "手动唤醒" : request.Request.Reason.Trim(),
             WorkItemId = request.Request.WorkItemId,
             RequestedAt = clock.GetUtcNow(),
+            RestrictedTo = restricted.Carried,
         };
         var id = await wakeups.EnqueueAsync(agent.Id, item, tenant.Actor, cancellationToken: cancellationToken).ConfigureAwait(false);
         var wakeup = await db.WakeupRequests.AsNoTracking().FirstAsync(w => w.Id == id, cancellationToken).ConfigureAwait(false);
-        return wakeup.ToDto();
+        return wakeup.ToDto(restricted);
     }
 
     private ModelSelection ResolveModel(SaveAgentRequest request)

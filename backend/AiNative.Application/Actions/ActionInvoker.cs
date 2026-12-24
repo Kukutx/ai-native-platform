@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using AiNative.Application.Abstractions;
+using AiNative.Application.Access;
 using AiNative.Application.Common;
 using AiNative.Application.Modules;
 using AiNative.Application.Realtime;
@@ -39,6 +40,11 @@ public sealed record ActionInvocationResult(
     JsonElement? Input = null)
 {
     public bool IsSuccess => Status == ActionInvocationStatus.Succeeded;
+
+    /// <summary>
+    /// 读写过限制访问的内容时，看参数、输出和错误还需要的权限。把它们存下来给别人看的调用方要一起存。
+    /// </summary>
+    public IReadOnlyCollection<string> RestrictedTo { get; init; } = [];
 }
 
 public sealed record ActionInvocationOptions
@@ -73,6 +79,11 @@ public sealed record ActionInvocationOptions
     /// 所以高风险动作（和智能体要审批的是同一批）不直接执行，返回 <see cref="ActionInvocationStatus.NeedsConfirmation"/>。
     /// </summary>
     public bool ByModelForMember { get; init; }
+
+    /// <summary>
+    /// 发起方的运行已经读写过的限制访问的内容：理由和参数是据此写出来的，审批单要带上同样的限制。
+    /// </summary>
+    public IReadOnlyCollection<string> RestrictedTo { get; init; } = [];
 }
 
 public interface IActionInvoker
@@ -91,6 +102,11 @@ public interface IActionInvoker
 
     JsonElement GetInputSchema(IPlatformAction action);
 
+    /// <summary>
+    /// 执行之前先看参数涉及哪些限制访问的内容。调用方要在执行前就把参数记下来时用。
+    /// </summary>
+    Task<IReadOnlyCollection<string>> GetInputRestrictionsAsync(string key, JsonElement input, CancellationToken cancellationToken = default);
+
     Task<ActionInvocationResult> InvokeAsync(
         string key,
         JsonElement input,
@@ -107,6 +123,7 @@ internal sealed class ActionInvoker(
     IAppDbContext db,
     IChangeFeed changes,
     WorkflowExecutionScope workflowScope,
+    RestrictedAccess restricted,
     ILogger<ActionInvoker> logger) : IActionInvoker
 {
     private static readonly ConcurrentDictionary<Type, JsonElement> SchemaCache = new();
@@ -162,6 +179,16 @@ internal sealed class ActionInvoker(
             ? dynamic.InputSchema
             : SchemaCache.GetOrAdd(action.InputType, static type => AIJsonUtilities.CreateJsonSchema(type, serializerOptions: PlatformJson.Options));
 
+    public async Task<IReadOnlyCollection<string>> GetInputRestrictionsAsync(string key, JsonElement input, CancellationToken cancellationToken = default)
+    {
+        if (_actions.FirstOrDefault(a => a.Key == key) is IRestrictableAction action)
+        {
+            await action.TouchAsync(input, cancellationToken).ConfigureAwait(false);
+        }
+
+        return restricted.Touched;
+    }
+
     public async Task<ActionInvocationResult> InvokeAsync(
         string key,
         JsonElement input,
@@ -177,7 +204,8 @@ internal sealed class ActionInvoker(
         using var span = Telemetry.StartAction(action.Key);
         try
         {
-            var result = await InvokeAsync(action, input, options, cancellationToken).ConfigureAwait(false);
+            restricted.Inherit(options.RestrictedTo);
+            var result = await InvokeAsync(action, input, options, cancellationToken).ConfigureAwait(false) with { RestrictedTo = restricted.Touched };
             span?.SetTag("ainative.action.status", result.Status.ToString());
             if (result.Status is not (ActionInvocationStatus.Succeeded or ActionInvocationStatus.PendingApproval or ActionInvocationStatus.NeedsConfirmation))
             {
@@ -232,6 +260,7 @@ internal sealed class ActionInvoker(
 
         if (options.ApprovedBy is null && RequiresApproval(action, options))
         {
+            await GetInputRestrictionsAsync(action.Key, input, cancellationToken).ConfigureAwait(false);
             var approval = new Approval
             {
                 ActionKey = action.Key,
@@ -241,6 +270,7 @@ internal sealed class ActionInvoker(
                 RunId = options.RunId,
                 WorkItemId = options.WorkItemId,
                 WorkflowRunId = options.WorkflowRunId,
+                RestrictedTo = restricted.Carried,
             };
             db.Approvals.Add(approval);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

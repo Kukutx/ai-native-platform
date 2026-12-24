@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CrmFieldDto, CrmFieldType, CrmRecordType } from '@ainative/api-client';
+import type { CrmFieldDto, CrmRecordType, CustomFieldType } from '@ainative/api-client';
 import { useConfirm } from '@/components/app/confirm-provider';
 import { Icons } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
@@ -16,7 +16,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
-import { crmFieldType, crmRecordType } from '@/lib/labels';
+import { crmFieldTypes, crmRecordType, customFieldType } from '@/lib/labels';
 import { useCrmFields } from './custom-fields';
 
 const MAX_FIELDS = 50;
@@ -95,7 +95,7 @@ function FieldSettings({ initialType, onClose }: { initialType: CrmRecordType; o
                     <div className='flex flex-wrap items-center gap-2'>
                       <span className='font-medium'>{field.label}</span>
                       <Badge variant='secondary' className='font-normal'>
-                        {crmFieldType[field.type].label}
+                        {customFieldType[field.type].label}
                       </Badge>
                       {field.required ? (
                         <Badge variant='outline' className='font-normal'>
@@ -172,7 +172,7 @@ function FieldEditor({ recordType, field, count, onDone }: { recordType: CrmReco
   const [form, setForm] = useState({
     label: field?.label ?? '',
     key: field?.key ?? `field_${count + 1}`,
-    type: field?.type ?? ('text' as CrmFieldType),
+    type: field?.type ?? ('text' as CustomFieldType),
     options: field?.options.join('\n') ?? '',
     required: field?.required ?? false,
     description: field?.description ?? '',
@@ -226,15 +226,15 @@ function FieldEditor({ recordType, field, count, onDone }: { recordType: CrmReco
         </div>
         <div className='grid gap-2'>
           <Label htmlFor='field-type'>类型</Label>
-          <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v as CrmFieldType })} disabled={!!field}>
+          <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v as CustomFieldType })} disabled={!!field}>
             <SelectTrigger id='field-type' className='w-full'>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {(Object.keys(crmFieldType) as CrmFieldType[]).map((type) => (
+              {crmFieldTypes.map((type) => (
                 <SelectItem key={type} value={type}>
-                  {crmFieldType[type].label}
-                  <span className='text-muted-foreground text-xs'>{crmFieldType[type].hint}</span>
+                  {customFieldType[type].label}
+                  <span className='text-muted-foreground text-xs'>{customFieldType[type].hint}</span>
                 </SelectItem>
               ))}
             </SelectContent>

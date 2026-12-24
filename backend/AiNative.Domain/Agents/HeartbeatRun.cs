@@ -53,6 +53,11 @@ public sealed class HeartbeatRun : TenantEntity
     /// </summary>
     public Guid? ExecutorId { get; set; }
 
+    /// <summary>
+    /// 过程里读写过限制访问的内容时，看这些内容还需要的权限；为空表示没有。读取时统一由 RestrictedAccess 检查。
+    /// </summary>
+    public List<string> RestrictedTo { get; set; } = [];
+
     public bool IsFinished => Status is RunStatus.Succeeded or RunStatus.Failed or RunStatus.Cancelled or RunStatus.TimedOut;
 }
 

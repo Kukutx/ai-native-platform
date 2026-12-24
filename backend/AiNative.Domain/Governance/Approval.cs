@@ -51,6 +51,11 @@ public sealed class Approval : TenantEntity
     /// </summary>
     public Guid? ExecutorId { get; set; }
 
+    /// <summary>
+    /// 参数、理由或结果涉及限制访问的内容时，看这些内容还需要的权限；为空表示没有。读取时统一由 RestrictedAccess 检查。
+    /// </summary>
+    public List<string> RestrictedTo { get; set; } = [];
+
     public void Decide(bool approve, Guid userId, string? note, DateTimeOffset now)
     {
         if (Status != ApprovalStatus.Pending)

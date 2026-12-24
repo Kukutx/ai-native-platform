@@ -4,7 +4,7 @@ import type { ChatStreamEvent } from './stream';
 
 /**
  * 实体变化通知：客户端据此让对应查询失效重取。
- * entity 与后端各模块的实时实体常量一一对应（RealtimeEntities、CrmRealtime、ErpRealtime、ProjectRealtime、
+ * entity 与后端各模块的实时实体常量一一对应（RealtimeEntities、CrmRealtime、ObjectRealtime、ErpRealtime、ProjectRealtime、
  * AnalyticsRealtime、IntegrationRealtime、TenantRealtime），后端新增实体时在这里补上。
  */
 export interface RealtimeChange {
@@ -25,6 +25,8 @@ export interface RealtimeChange {
     | 'crm_activity'
     | 'crm_stage'
     | 'crm_field'
+    | 'object_definition'
+    | 'object_record'
     | 'erp_product'
     | 'erp_warehouse'
     | 'erp_stock'

@@ -59,6 +59,7 @@ public sealed record GetWorkflowRunQuery(Guid RunId) : IQuery<WorkflowRunDto>;
 internal sealed class WorkflowCommandHandlers(
     IAppDbContext db,
     ITenantContext tenant,
+    RestrictedAccess restricted,
     WorkflowDefinitionValidator validator,
     WorkflowExecutionScope scope,
     ITransactionLock locks,
@@ -174,7 +175,7 @@ internal sealed class WorkflowCommandHandlers(
 
         var actors = await ActorNames.ResolveAsync(db, [tenant.Actor], cancellationToken).ConfigureAwait(false);
         var trigger = PlatformJson.ToElement(new { actor = WorkflowRuns.ActorPayload(tenant.Actor, actors) });
-        var run = WorkflowRuns.Create(workflow, WorkflowTriggerKind.Manual, null, tenant.Actor, trigger, input, scope);
+        var run = WorkflowRuns.Create(workflow, WorkflowTriggerKind.Manual, null, tenant.Actor, trigger, input, scope, restricted.Carried);
         db.WorkflowRuns.Add(run);
         changes.Publish(RealtimeEntities.WorkflowRun, run.Id, RealtimeChangeKind.Created);
         postCommit.Enqueue(_ =>
@@ -182,7 +183,7 @@ internal sealed class WorkflowCommandHandlers(
             signal.Notify();
             return Task.CompletedTask;
         });
-        return run.ToSummary(actors);
+        return run.ToSummary(actors, restricted.Reveal(run.RestrictedTo));
     }
 
     public async Task<WorkflowRunSummaryDto> HandleAsync(CancelWorkflowRunCommand request, CancellationToken cancellationToken)
@@ -195,7 +196,7 @@ internal sealed class WorkflowCommandHandlers(
 
         var run = await db.WorkflowRuns.AsNoTracking().FirstAsync(r => r.Id == request.RunId, cancellationToken).ConfigureAwait(false);
         actors = await ActorNames.ResolveAsync(db, [run.TriggeredBy], cancellationToken).ConfigureAwait(false);
-        return run.ToSummary(actors);
+        return run.ToSummary(actors, restricted.Reveal(run.RestrictedTo));
     }
 
     /// <summary>
@@ -291,10 +292,10 @@ internal sealed class WorkflowCommandHandlers(
            ?? throw new NotFoundException("workflow", id);
 
     private async Task<WorkflowDto> ToDtoAsync(Workflow workflow, CancellationToken cancellationToken)
-        => (await WorkflowMapping.ToDtosAsync(db, tenant, [workflow], cancellationToken).ConfigureAwait(false))[0];
+        => (await WorkflowMapping.ToDtosAsync(db, tenant, restricted, [workflow], cancellationToken).ConfigureAwait(false))[0];
 }
 
-internal sealed class WorkflowQueryHandlers(IAppDbContext db, IModuleCatalog catalog, IModuleAccess modules, ITenantContext tenant) :
+internal sealed class WorkflowQueryHandlers(IAppDbContext db, IModuleCatalog catalog, IModuleAccess modules, ITenantContext tenant, RestrictedAccess restricted) :
     IRequestHandler<ListWorkflowsQuery, IReadOnlyList<WorkflowDto>>,
     IRequestHandler<GetWorkflowQuery, WorkflowDto>,
     IRequestHandler<GetWorkflowCatalogQuery, WorkflowCatalogDto>,
@@ -304,14 +305,14 @@ internal sealed class WorkflowQueryHandlers(IAppDbContext db, IModuleCatalog cat
     public async Task<IReadOnlyList<WorkflowDto>> HandleAsync(ListWorkflowsQuery request, CancellationToken cancellationToken)
     {
         var workflows = await db.Workflows.AsNoTracking().OrderBy(w => w.Name).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return await WorkflowMapping.ToDtosAsync(db, tenant, workflows, cancellationToken).ConfigureAwait(false);
+        return await WorkflowMapping.ToDtosAsync(db, tenant, restricted, workflows, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<WorkflowDto> HandleAsync(GetWorkflowQuery request, CancellationToken cancellationToken)
     {
         var workflow = await db.Workflows.AsNoTracking().FirstOrDefaultAsync(w => w.Id == request.Id, cancellationToken).ConfigureAwait(false)
                        ?? throw new NotFoundException("workflow", request.Id);
-        return (await WorkflowMapping.ToDtosAsync(db, tenant, [workflow], cancellationToken).ConfigureAwait(false))[0];
+        return (await WorkflowMapping.ToDtosAsync(db, tenant, restricted, [workflow], cancellationToken).ConfigureAwait(false))[0];
     }
 
     public async Task<WorkflowCatalogDto> HandleAsync(GetWorkflowCatalogQuery request, CancellationToken cancellationToken)
@@ -343,7 +344,7 @@ internal sealed class WorkflowQueryHandlers(IAppDbContext db, IModuleCatalog cat
         var runs = await query.OrderByDescending(r => r.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var actors = await ActorNames.ResolveAsync(db, runs.Select(r => r.TriggeredBy), cancellationToken).ConfigureAwait(false);
-        return new PagedResult<WorkflowRunSummaryDto>([.. runs.Select(r => r.ToSummary(actors))], total, page, pageSize);
+        return new PagedResult<WorkflowRunSummaryDto>([.. runs.Select(r => r.ToSummary(actors, restricted.Reveal(r.RestrictedTo)))], total, page, pageSize);
     }
 
     public async Task<WorkflowRunDto> HandleAsync(GetWorkflowRunQuery request, CancellationToken cancellationToken)
@@ -353,14 +354,16 @@ internal sealed class WorkflowQueryHandlers(IAppDbContext db, IModuleCatalog cat
         var records = await db.WorkflowRunSteps.AsNoTracking().Where(s => s.RunId == run.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var steps = records.OrderBy(s => s.Path, StepPathComparer.Instance).ToList();
         var actors = await ActorNames.ResolveAsync(db, [run.TriggeredBy, run.Owner], cancellationToken).ConfigureAwait(false);
+        var visible = restricted.Reveal(run.RestrictedTo);
         return new WorkflowRunDto(
-            run.ToSummary(actors),
+            run.ToSummary(actors, visible),
             actors(run.Owner),
             run.WorkflowVersion,
-            PlatformJson.Parse(run.TriggerJson),
-            PlatformJson.Parse(run.InputJson),
+            PlatformJson.Parse(visible ? run.TriggerJson : "{}"),
+            PlatformJson.Parse(visible ? run.InputJson : "{}"),
             tenant.Can(Features.Workflows.Manage) ? run.Steps : HttpStepSecurity.MaskSensitiveHeaders(run.Steps),
-            [.. steps.Select(s => s.ToDto())],
+            // 隐藏时也不带分支和遍历里面的步骤：从它们的路径能看出走了哪个分支、有几项。
+            [.. steps.Where(s => visible || !s.Path.Contains('.', StringComparison.Ordinal)).Select(s => s.ToDto(visible))],
             run.WaitingApprovalId,
             run.WaitingWorkItemId,
             run.ResumeAt,

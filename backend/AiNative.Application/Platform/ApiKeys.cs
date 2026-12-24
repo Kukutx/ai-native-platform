@@ -98,8 +98,10 @@ internal sealed class ApiKeyHandlers(
             Name = request.Request.Name.Trim(),
             Prefix = prefix,
             SecretHash = hash,
+
+            // 查看权限下面还可以按对象细分（例如 objects.view.salary），那也是查看。
             Features = request.Request.ReadOnly
-                ? [.. catalog.AllFeatures.Select(f => f.Key).Where(k => k.EndsWith(".view", StringComparison.Ordinal))]
+                ? [.. catalog.AllFeatures.Select(f => f.Key).Where(k => k.EndsWith(".view", StringComparison.Ordinal)).SelectMany(k => new[] { k, $"{k}.*" })]
                 : [],
             ExpiresAt = request.Request.ExpiresInDays is { } days ? clock.GetUtcNow().AddDays(days) : null,
         };
@@ -143,7 +145,6 @@ public interface IApiKeyAuthenticator
 internal sealed class ApiKeyAuthenticator(
     IAppDbContext db,
     IAccessResolver access,
-    IModuleCatalog catalog,
     IdentityCache cache,
     TimeProvider clock) : IApiKeyAuthenticator
 {
@@ -194,12 +195,17 @@ internal sealed class ApiKeyAuthenticator(
     internal static string CacheKey(string prefix) => $"api_key:{prefix}";
 
     /// <summary>
-    /// 两组带通配符的授权取交集：在全部已知功能里逐个判断，结果是具体的功能键列表。
+    /// 两组带通配符的授权取交集：两边逐对比较，一个包含另一个时留下范围小的那个。
+    /// 按写法比较而不是在功能清单里逐个判断，运行时才有的权限（限制访问的业务对象）也不会漏。
     /// </summary>
-    private IReadOnlyList<string> Restrict(IReadOnlyList<string> granted, List<string> scopes)
+    private static IReadOnlyList<string> Restrict(IReadOnlyList<string> granted, List<string> scopes)
         => scopes.Count == 0
             ? granted
-            : [.. catalog.AllFeatures.Select(f => f.Key).Where(k => FeatureMatcher.IsGranted(granted, k) && FeatureMatcher.IsGranted(scopes, k))];
+            :
+            [
+                .. granted.SelectMany(g => scopes.Where(s => FeatureMatcher.Matches(g, s))
+                    .Concat(scopes.Any(s => FeatureMatcher.Matches(s, g)) ? [g] : [])).Distinct(StringComparer.Ordinal),
+            ];
 }
 
 /// <summary>

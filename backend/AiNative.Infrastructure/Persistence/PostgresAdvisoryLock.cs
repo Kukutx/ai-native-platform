@@ -41,14 +41,20 @@ internal sealed class PostgresAdvisoryLock(string connectionString) : IDistribut
 /// </summary>
 internal sealed class PostgresTransactionLock(AppDbContext db) : ITransactionLock
 {
-    public async Task AcquireAsync(string key, CancellationToken cancellationToken = default)
+    public Task AcquireAsync(string key, CancellationToken cancellationToken = default)
+        => RunAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+
+    public Task AcquireSharedAsync(string key, CancellationToken cancellationToken = default)
+        => RunAsync($"SELECT pg_advisory_xact_lock_shared(hashtextextended({key}, 0))", cancellationToken);
+
+    private async Task RunAsync(FormattableString sql, CancellationToken cancellationToken)
     {
         if (db.Database.CurrentTransaction is null)
         {
             throw new InvalidOperationException("事务级锁只能在事务中使用。");
         }
 
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken).ConfigureAwait(false);
+        await db.Database.ExecuteSqlAsync(sql, cancellationToken).ConfigureAwait(false);
     }
 }
 

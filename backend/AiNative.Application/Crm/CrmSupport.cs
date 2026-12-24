@@ -334,14 +334,6 @@ internal sealed class CrmRecords(IAppDbContext db, ITenantContext tenant, IPlatf
     /// </summary>
     public static List<string> NormalizeTags(IEnumerable<string> tags)
         => [.. tags.Select(t => t.Trim()).Where(t => t.Length > 0).DistinctBy(t => t.ToUpperInvariant())];
-
-    /// <summary>
-    /// 把一段文字拆成多个值（标签、多选项）：逗号、顿号、分号、竖线和换行都算分隔符，中英文标点都可以。
-    /// </summary>
-    public static IEnumerable<string> SplitList(string text)
-        => text.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-    private static readonly char[] ListSeparators = [',', '，', '、', ';', '；', '|', '\n', '\r'];
 }
 
 internal static class CrmValidation

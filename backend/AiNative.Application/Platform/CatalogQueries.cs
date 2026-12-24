@@ -18,12 +18,20 @@ public sealed record ListFeaturesQuery : IQuery<IReadOnlyList<FeatureDto>>;
 [RequireFeature(Features.Agents.View)]
 public sealed record GetModelCatalogQuery : IQuery<ModelCatalogDto>;
 
-internal sealed class CatalogQueryHandlers(IModuleCatalog catalog, IModelGateway models) :
+internal sealed class CatalogQueryHandlers(IModuleCatalog catalog, IEnumerable<IDynamicFeatureSource> dynamicFeatures, IModelGateway models) :
     IRequestHandler<ListFeaturesQuery, IReadOnlyList<FeatureDto>>,
     IRequestHandler<GetModelCatalogQuery, ModelCatalogDto>
 {
-    public Task<IReadOnlyList<FeatureDto>> HandleAsync(ListFeaturesQuery request, CancellationToken cancellationToken)
-        => Task.FromResult<IReadOnlyList<FeatureDto>>([.. catalog.AllFeatures.Select(f => new FeatureDto(f.Key, f.Name, f.ModuleKey))]);
+    public async Task<IReadOnlyList<FeatureDto>> HandleAsync(ListFeaturesQuery request, CancellationToken cancellationToken)
+    {
+        var features = catalog.AllFeatures.ToList();
+        foreach (var source in dynamicFeatures)
+        {
+            features.AddRange(await source.GetAsync(cancellationToken).ConfigureAwait(false));
+        }
+
+        return [.. features.Select(f => new FeatureDto(f.Key, f.Name, f.ModuleKey))];
+    }
 
     public Task<ModelCatalogDto> HandleAsync(GetModelCatalogQuery request, CancellationToken cancellationToken)
         => Task.FromResult(models.Describe());

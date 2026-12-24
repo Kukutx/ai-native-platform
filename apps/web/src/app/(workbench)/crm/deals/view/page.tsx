@@ -20,6 +20,7 @@ import { CloseDealDialog, useMoveDeal, type MoveRequest } from '@/features/crm/m
 import { isOverdue } from '@/features/crm/utils';
 import { DealOrders } from '@/features/erp/deal-orders';
 import { SalesOrderFormDialog } from '@/features/erp/sales-order-form-dialog';
+import { RelatedRecords } from '@/features/objects/related-records';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { api } from '@/lib/api';
 import { catalogQueries } from '@/lib/catalogs';
@@ -134,34 +135,37 @@ function DealDetail() {
           {can('erp.view') ? <DealOrders dealId={deal.id} /> : null}
           <ActivityTimeline scope={{ dealId: deal.id }} />
         </div>
-        <Card className='h-fit'>
-          <CardHeader>
-            <CardTitle>详情</CardTitle>
-          </CardHeader>
-          <CardContent className='space-y-3 text-sm'>
-            <InfoRow icon={Icons.creditCard} label='金额'>
-              <span className='font-medium tabular-nums'>{formatAmount(deal.amount, deal.currency)}</span>
-            </InfoRow>
-            <InfoRow icon={Icons.trendingUp} label='概率'>
-              {deal.status === 'open' ? `${deal.probability}%` : crmDealStatus[deal.status].label}
-            </InfoRow>
-            <InfoRow icon={Icons.calendar} label='预计成交'>
-              {deal.expectedCloseDate ? (
-                <span className={cn(isOverdue(deal.expectedCloseDate, deal.status) && 'text-destructive')}>{formatDate(deal.expectedCloseDate)}</span>
-              ) : null}
-            </InfoRow>
-            <InfoRow icon={Icons.user} label='负责人'>
-              {deal.owner?.name ?? null}
-            </InfoRow>
-            <CustomFieldValues recordType='deal' values={deal.customFields} />
-            <div className='text-muted-foreground space-y-1 border-t pt-3 text-xs'>
-              <p>
-                {deal.createdBy.name ?? '系统'} 创建于 {formatTime(deal.createdAt)}
-              </p>
-              {deal.closedAt ? <p>结束于 {formatTime(deal.closedAt)}</p> : null}
-            </div>
-          </CardContent>
-        </Card>
+        <div className='space-y-6'>
+          <Card>
+            <CardHeader>
+              <CardTitle>详情</CardTitle>
+            </CardHeader>
+            <CardContent className='space-y-3 text-sm'>
+              <InfoRow icon={Icons.creditCard} label='金额'>
+                <span className='font-medium tabular-nums'>{formatAmount(deal.amount, deal.currency)}</span>
+              </InfoRow>
+              <InfoRow icon={Icons.trendingUp} label='概率'>
+                {deal.status === 'open' ? `${deal.probability}%` : crmDealStatus[deal.status].label}
+              </InfoRow>
+              <InfoRow icon={Icons.calendar} label='预计成交'>
+                {deal.expectedCloseDate ? (
+                  <span className={cn(isOverdue(deal.expectedCloseDate, deal.status) && 'text-destructive')}>{formatDate(deal.expectedCloseDate)}</span>
+                ) : null}
+              </InfoRow>
+              <InfoRow icon={Icons.user} label='负责人'>
+                {deal.owner?.name ?? null}
+              </InfoRow>
+              <CustomFieldValues recordType='deal' values={deal.customFields} />
+              <div className='text-muted-foreground space-y-1 border-t pt-3 text-xs'>
+                <p>
+                  {deal.createdBy.name ?? '系统'} 创建于 {formatTime(deal.createdAt)}
+                </p>
+                {deal.closedAt ? <p>结束于 {formatTime(deal.closedAt)}</p> : null}
+              </div>
+            </CardContent>
+          </Card>
+          <RelatedRecords target='crm_deal' id={deal.id} name={deal.title} />
+        </div>
       </div>
       <DealFormDialog open={editing} deal={deal} onOpenChange={setEditing} />
       <SalesOrderFormDialog

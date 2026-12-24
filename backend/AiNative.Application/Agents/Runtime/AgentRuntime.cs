@@ -1,4 +1,5 @@
 using AiNative.Application.Abstractions;
+using AiNative.Application.Access;
 using AiNative.Application.Actions;
 using AiNative.Application.Ai;
 using AiNative.Application.Common;
@@ -86,6 +87,9 @@ internal sealed class AgentRuntime(
             run.StartedAt ??= clock.GetUtcNow();
             run.Provider = agent.ModelProvider;
             run.Model = agent.Model;
+
+            // 唤醒原因会写进过程和提示词，它带着的限制从一开始就算进来。
+            run.RestrictedTo = RestrictedAccess.Union(run.RestrictedTo, (wakeup?.Items ?? []).SelectMany(i => i.RestrictedTo));
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await PublishChangesAsync(tenantId, run, agent).ConfigureAwait(false);
             await recorder.RecordAsync(RunEventType.Status, new { status = "running", reasons = wakeup?.Items.Select(i => i.Reason) }, cancellationToken).ConfigureAwait(false);
@@ -255,6 +259,13 @@ internal sealed class AgentRuntime(
     {
         var action = toolset.Resolve(call.Name);
         var actionKey = action?.Key ?? call.Name;
+        if (action is not null)
+        {
+            // 先标记再记录：参数里就可能有限制访问的内容。
+            run.RestrictedTo = RestrictedAccess.Union(run.RestrictedTo, await ActionToolset
+                .GetInputRestrictionsAsync(scopes, agent.TenantId, Actor.ForAgent(agent.Id), agent.Permissions, action, call.Arguments, cancellationToken).ConfigureAwait(false));
+        }
+
         await recorder.RecordAsync(RunEventType.ToolCall, new { callId = call.CallId, actionKey, arguments = call.Arguments }, cancellationToken)
             .ConfigureAwait(false);
 
@@ -280,6 +291,7 @@ internal sealed class AgentRuntime(
                         WorkItemId = run.WorkItemId,
                         Rationale = rationale is null ? null : Truncate(rationale, 2000),
                         ExtraApprovalRequired = agent.ApprovalRequiredActions,
+                        RestrictedTo = run.RestrictedTo,
                     },
                     cancellationToken).ConfigureAwait(false);
             }
@@ -290,6 +302,7 @@ internal sealed class AgentRuntime(
             }
         }
 
+        run.RestrictedTo = RestrictedAccess.Union(run.RestrictedTo, result.RestrictedTo);
         await recorder.RecordAsync(
             result.Status == ActionInvocationStatus.PendingApproval ? RunEventType.ApprovalRequested : RunEventType.ToolResult,
             new
@@ -348,7 +361,8 @@ internal sealed class AgentRuntime(
 
         // 执行期间管理员可能暂停或终止了智能体：状态在数据库里按当前值条件更新（一条语句），
         // 只把"运行中"改回空闲或出错、只暂停仍可工作的智能体，不会用本轮开始时的快照覆盖并发的暂停或终止。
-        var lastError = outcome == RunStatus.Succeeded ? null : error;
+        // 智能体列表人人可看，这次运行碰过限制访问的内容时只说失败，原因留在运行记录里。
+        var lastError = outcome == RunStatus.Succeeded ? null : run.RestrictedTo.Count > 0 ? "上次执行失败，原因见执行记录。" : error;
         var settled = outcome == RunStatus.Failed ? AgentStatus.Error : AgentStatus.Idle;
         const string budgetReason = "本月预算已用完";
         try
@@ -420,6 +434,7 @@ internal sealed class AgentRuntime(
 
 /// <summary>
 /// 运行事件记录：落库并实时推送。流式文本增量只推送不落库（Seq 为 0），整段文本在该步结束时落库。
+/// 读写过限制访问的内容之后只通知“有变化”，不再推送内容：订阅这次运行的人不一定都能看，由客户端按自己的权限重新读取。
 /// </summary>
 internal sealed class RunRecorder(IAppDbContext db, IRealtimeNotifier notifier, HeartbeatRun run, ILogger logger)
 {
@@ -435,13 +450,15 @@ internal sealed class RunRecorder(IAppDbContext db, IRealtimeNotifier notifier, 
     }
 
     public Task LiveDeltaAsync(string delta)
-        => PublishAsync(new RunEventDto(run.Id, run.AgentId, 0, RunEventType.AssistantText, PlatformJson.ToElement(new { delta }), DateTimeOffset.UtcNow));
+        => run.RestrictedTo.Count > 0 ? Task.CompletedTask : PublishAsync(new RunEventDto(run.Id, run.AgentId, 0, RunEventType.AssistantText, PlatformJson.ToElement(new { delta }), DateTimeOffset.UtcNow));
 
     private async Task PublishAsync(RunEventDto dto)
     {
         try
         {
-            await notifier.RunEventAsync(run.TenantId, dto).ConfigureAwait(false);
+            await (run.RestrictedTo.Count > 0
+                ? notifier.ChangedAsync(run.TenantId, new RealtimeChangeDto(RealtimeEntities.Run, run.Id, RealtimeChangeKind.Updated))
+                : notifier.RunEventAsync(run.TenantId, dto)).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

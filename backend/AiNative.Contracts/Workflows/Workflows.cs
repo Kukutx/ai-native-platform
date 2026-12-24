@@ -49,6 +49,7 @@ public sealed record WorkflowDto(
     public string? WebhookToken { get; init; }
 }
 
+/// <param name="ContentHidden">过程里有限制访问的内容而当前身份看不了：触发数据、步骤的输入输出和错误都不给出。</param>
 public sealed record WorkflowRunSummaryDto(
     Guid Id,
     Guid WorkflowId,
@@ -62,7 +63,8 @@ public sealed record WorkflowRunSummaryDto(
     string? Error,
     DateTimeOffset CreatedAt,
     DateTimeOffset? StartedAt,
-    DateTimeOffset? FinishedAt);
+    DateTimeOffset? FinishedAt,
+    bool ContentHidden);
 
 /// <param name="Index">所属的顶层步骤序号。</param>
 /// <param name="Path">步骤在定义树里的位置：顶层是序号（"2"），子步骤是「父位置.分支序号或第几项.子步骤序号」（"2.1.0"）。</param>

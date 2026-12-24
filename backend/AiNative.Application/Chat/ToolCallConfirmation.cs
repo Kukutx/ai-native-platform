@@ -43,7 +43,7 @@ internal sealed class ConfirmToolCallHandler(
     public async Task<ToolCallDto> HandleAsync(ConfirmToolCallCommand request, CancellationToken cancellationToken)
     {
         var userId = tenant.Actor is { IsUser: true, Id: { } id } ? id : throw new ForbiddenException("只有成员可以使用对话。");
-        var conversation = await db.Conversations.AsNoTracking()
+        var conversation = await db.Conversations
                                .FirstOrDefaultAsync(c => c.Id == request.ConversationId && c.UserId == userId, cancellationToken).ConfigureAwait(false)
                            ?? throw new NotFoundException("conversation", request.ConversationId);
 
@@ -89,7 +89,7 @@ internal sealed class ConfirmToolCallHandler(
             result = actionKey is null
                 ? new ActionInvocationResult(ActionInvocationStatus.NotFound, Error: $"没有名为 {call.Name} 的工具，或者已经没有权限使用它。")
                 : await scopes.RunAsync(tenant.TenantId, tenant.Actor, tenant.Features, services =>
-                    services.GetRequiredService<IActionInvoker>().InvokeAsync(actionKey, input, new ActionInvocationOptions(), cancellationToken)).ConfigureAwait(false);
+                    services.GetRequiredService<IActionInvoker>().InvokeAsync(actionKey, input, new ActionInvocationOptions { RestrictedTo = conversation.RestrictedTo }, cancellationToken)).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -97,6 +97,7 @@ internal sealed class ConfirmToolCallHandler(
             result = new ActionInvocationResult(ActionInvocationStatus.Failed, Error: "执行出错，请先核实有没有生效。");
         }
 
+        conversation.RestrictedTo = RestrictedAccess.Union(conversation.RestrictedTo, result.RestrictedTo);
         return await RecordAsync(ActionToolset.FormatForModel(result)).ConfigureAwait(false);
 
         async Task<ToolCallDto> RecordAsync(string resultJson)

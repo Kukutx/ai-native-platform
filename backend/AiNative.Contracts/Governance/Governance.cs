@@ -4,6 +4,7 @@ using AiNative.Domain.Governance;
 
 namespace AiNative.Contracts.Governance;
 
+/// <param name="ContentHidden">涉及限制访问的内容而当前身份看不了：参数、理由和结果都不给出，也不能处理。</param>
 public sealed record ApprovalDto(
     Guid Id,
     string ActionKey,
@@ -20,7 +21,8 @@ public sealed record ApprovalDto(
     string? DecisionNote,
     JsonElement? Result,
     string? ExecutionError,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    bool ContentHidden);
 
 public sealed record DecideApprovalRequest
 {

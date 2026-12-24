@@ -18,6 +18,7 @@ import { CustomFieldValues } from '@/features/crm/custom-fields';
 import { DealFormDialog } from '@/features/crm/deal-form-dialog';
 import { InfoRow } from '@/components/app/info-row';
 import { ListLimitNote } from '@/components/app/list-limit-note';
+import { RelatedRecords } from '@/features/objects/related-records';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { api } from '@/lib/api';
 import { crmDealStatus, formatAmount, formatTime } from '@/lib/labels';
@@ -147,6 +148,7 @@ function ContactDetail() {
               <ListLimitNote shown={deals.length} total={dealTotal} />
             </CardContent>
           </Card>
+          <RelatedRecords target='crm_contact' id={contact.id} name={contact.name} />
         </div>
       </div>
       <ContactFormDialog open={editing} contact={contact} onOpenChange={setEditing} />
