@@ -200,7 +200,7 @@
 
 写操作提交后发布 **实体变更**（agent、work_item、run、approval、conversation、module、knowledge_document、memory、workflow、workflow_run、tenant、mcp_server、tenant_secret，以及各业务模块的实体，如 project、analytics_report），SignalR 按租户分组推送；客户端据此让对应查询失效重取，三端都不轮询。查看某次执行时可订阅该执行的分组，接收逐字输出和新事件；客户端会在断线重连后自动重新订阅，并把当前查询全部重取一次补上断线期间的变化。连接的启动与断开按调用顺序串行执行（切换空间时不会卡在断开中），首次连接失败会按退避节奏继续重试。
 
-编辑类接口带上读取时的 `updatedAt`（例如 `UpdateWorkItemRequest.expectedUpdatedAt`），期间被别人或智能体改过就返回 409，而不是用旧数据覆盖。成员被停用、移除或角色权限变化、API 密钥被吊销后，权限缓存在提交后立即清除，其他实例经广播同时清除。
+编辑类接口带上读取时的 `updatedAt`（例如 `UpdateWorkItemRequest.expectedUpdatedAt`），期间被别人或智能体改过就返回 409，而不是用旧数据覆盖。成员被停用、移除或角色权限变化、API 密钥被吊销后，权限缓存在提交后立即清除，其他实例经广播同时清除；清除之前就开始的查询，拿到的旧结果不会再写回缓存（`IdentityCache`）。
 
 客户端跳过协商直接建立 WebSocket，一条长连接走到底，连到哪个实例都一样（见「多实例部署」）。
 
@@ -237,7 +237,7 @@
 
 ## 客户端
 
-- **Web**：Next.js App Router + shadcn/ui；TanStack Query 管理服务端状态，查询键集中定义，实时变更映射到查询失效。可通过 `NEXT_OUTPUT=export` 静态导出。
+- **Web**：Next.js App Router + shadcn/ui；TanStack Query 管理服务端状态，查询键集中定义，实时变更映射到查询失效。登录令牌按标签页各用各的，可以在两个标签页里同时打开两个空间，切换其中一个不影响另一个；退出和换人登录对所有标签页生效；身份一变就清空缓存并重新挂载界面，填到一半的表单不会提交到别的空间（`createTokenStore`、`SessionProvider`）。拖动卡片这类乐观更新不改缓存，只在显示时叠加还没完成的变更，并按操作顺序逐个提交（`usePendingVariables`）；还有改动没提交完时，切换空间会先等它们完成，关闭页面由浏览器先问一句。可通过 `NEXT_OUTPUT=export` 静态导出。
 - **桌面**：Tauri 2 只做原生外壳，加载 Web 静态导出；单实例、窗口状态记忆；主窗口在原生层拦截导航和新窗口请求，应用以外的 `http(s)`、`mailto:`、`tel:` 链接交给系统默认程序打开，窗口里始终只显示工作台；CSP 限制脚本只能来自应用本身，连接目标放开 `http:`/`ws:` 以支持内网明文部署。后端地址在打包时写入（`NEXT_PUBLIC_API_URL`），见 [apps/desktop/README.md](../apps/desktop/README.md)。
 - **移动**：Expo Router；令牌存系统安全存储；对话用 `expo/fetch` 读流，任务与审批通过 SignalR 实时刷新；知识页可以检索文档和记忆；“我的”里可以查看、启停和手动运行工作流；“客户”页可以查商机、客户和联系人，一键拨号或发邮件，推进商机、随手记录跟进；“我的”里还能查看项目进度和排期一览（关键路径、冲突）、完成或重新打开里程碑，任务详情列出前置和后续任务，以及经营分析概览；“我的”里还能查看智能体（状态、花费、负责的任务）和执行记录，执行中的运行通过实时通道逐条显示过程。底部标签按权限显示，没有对话权限的角色打开应用时落在第一个有权限的标签；断网时查询暂停、恢复后继续（`expo-network` 驱动 TanStack Query 的 `onlineManager`），切到后台断开实时通道、回到前台立即重连并重取错过的变化。
 - 三端共用 `@ainative/api-client` 里的 `sessionCan`，按与后端相同的通配规则决定显示哪些入口。

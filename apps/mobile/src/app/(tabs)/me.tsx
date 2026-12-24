@@ -1,7 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack } from 'expo-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Button, Card, Chip, Muted } from '@/components/ui';
 import { getApi } from '@/lib/api';
 import { auth, useAuth } from '@/lib/auth';
@@ -23,14 +23,16 @@ const entries: { feature: string; route: Route; icon: keyof typeof Ionicons.glyp
 export default function MeScreen() {
   const p = usePalette();
   const { baseUrl } = useAuth();
-  const queryClient = useQueryClient();
   const session = useSession();
   const can = useCan();
   const switchTenant = useMutation({
-    mutationFn: (tenantId: string) => getApi().auth.switchTenant({ tenantId }),
-    onSuccess: async (response) => {
-      await auth.setToken(response.accessToken);
-      queryClient.clear();
+    mutationFn: async (tenantId: string) => {
+      const { token } = auth.get();
+      const response = await getApi().auth.switchTenant({ tenantId });
+      // 等待期间已经退出登录时不再换上新令牌。
+      if (auth.get().token === token) {
+        await auth.setToken(response.accessToken);
+      }
     },
   });
 

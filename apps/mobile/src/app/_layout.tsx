@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Platform, useColorScheme } from 'react-native';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -77,10 +77,17 @@ export default function RootLayout() {
     void auth.hydrate();
   }, []);
 
+  // 身份变化（退出、切换空间）时丢掉上一个身份的数据；切换空间后，还打开着的页面按新的空间重新获取。
+  const identity = useRef(token);
   useEffect(() => {
     if (!token) {
       queryClient.clear();
+    } else if (identity.current && identity.current !== token) {
+      queryClient.getMutationCache().clear();
+      void queryClient.resetQueries();
     }
+
+    identity.current = token;
   }, [token, queryClient]);
 
   if (!ready) {
