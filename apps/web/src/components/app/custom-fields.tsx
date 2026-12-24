@@ -75,7 +75,8 @@ export function CustomFieldInputs<T extends CustomFieldSpec>({
 }: {
   fields: T[];
   values: CustomValues;
-  onChange: (values: CustomValues) => void;
+  /** key 是刚改的那个字段。 */
+  onChange: (values: CustomValues, key: string) => void;
   /** 接口返回的字段错误，按字段标识取。 */
   errors?: (key: string) => string | undefined;
   /** 关联字段的输入框由调用方提供：要知道去哪里找对方。 */
@@ -88,11 +89,13 @@ export function CustomFieldInputs<T extends CustomFieldSpec>({
     return null;
   }
 
-  const set = (key: string, value: string | string[] | boolean) => onChange({ ...values, [key]: value });
+  const set = (key: string, value: string | string[] | boolean) => onChange({ ...values, [key]: value }, key);
   return (
     <div className={cn('grid gap-4 sm:grid-cols-2', className)}>
       {fields.map((field) => {
         const id = `custom-${field.key}`;
+        const error = errors?.(field.key);
+        const invalid = error ? true : undefined;
         const wide = (field.type === 'text' && !compactText) || field.type === 'long_text' || field.type === 'multi_select';
         const label = (
           <Label htmlFor={id}>
@@ -119,7 +122,7 @@ export function CustomFieldInputs<T extends CustomFieldSpec>({
           const value = typeof values[field.key] === 'string' && values[field.key] ? (values[field.key] as string) : NONE;
           input = (
             <Select value={value} onValueChange={(v) => set(field.key, v === NONE ? '' : v)}>
-              <SelectTrigger id={id} className='w-full'>
+              <SelectTrigger id={id} className='w-full' aria-invalid={invalid}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -161,6 +164,7 @@ export function CustomFieldInputs<T extends CustomFieldSpec>({
             <Textarea
               id={id}
               rows={long ? 5 : compactText ? 1 : 2}
+              aria-invalid={invalid}
               className={!long && compactText ? 'min-h-9 resize-none py-1.5' : undefined}
               maxLength={long ? 20000 : 2000}
               value={(values[field.key] as string | undefined) ?? ''}
@@ -172,6 +176,7 @@ export function CustomFieldInputs<T extends CustomFieldSpec>({
             <Input
               id={id}
               type={field.type === 'date' ? 'date' : 'text'}
+              aria-invalid={invalid}
               inputMode={field.type === 'number' ? 'decimal' : undefined}
               value={(values[field.key] as string | undefined) ?? ''}
               onChange={(e) => set(field.key, e.target.value)}
@@ -180,11 +185,11 @@ export function CustomFieldInputs<T extends CustomFieldSpec>({
         }
 
         return (
-          <div key={field.key} className={wide ? 'grid gap-2 sm:col-span-2' : 'grid gap-2'}>
+          <div key={field.key} className={cn('grid content-start gap-2', wide && 'sm:col-span-2')}>
             {label}
             {input}
             {hint}
-            <FieldMessage message={errors?.(field.key)} />
+            <FieldMessage message={error} />
           </div>
         );
       })}

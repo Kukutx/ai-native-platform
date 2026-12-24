@@ -39,7 +39,7 @@ export default function ObjectsPage() {
     <div className='space-y-6 p-6'>
       <PageHeader
         title='业务对象'
-        description='按自己的业务登记任何东西：设备、租赁单、会员、预约、合同……字段自己定，不用写代码。'
+        description={configure ? '按自己的业务登记任何东西：设备、租赁单、会员、预约、合同……字段自己定，不用写代码。' : '团队登记的各类记录，例如设备、租赁单、合同。'}
         actions={
           configure ? (
             <Button asChild>

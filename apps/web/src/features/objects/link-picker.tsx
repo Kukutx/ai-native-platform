@@ -10,13 +10,15 @@ export function LinkPicker({
   target,
   value,
   onChange,
-  placeholder = '搜索名称',
+  placeholder = '搜索并选择',
+  invalid,
 }: {
   id?: string;
   target: string;
   value: PickedRecord | null;
   onChange: (record: PickedRecord | null) => void;
   placeholder?: string;
+  invalid?: boolean;
 }) {
   return (
     <SearchPicker
@@ -24,6 +26,7 @@ export function LinkPicker({
       value={value}
       onChange={onChange}
       placeholder={placeholder}
+      invalid={invalid}
       queryKey={(term) => queryKeys.objectLinks(target, term)}
       search={async (term, signal) => (await api.objects.links.search(target, term, 20, signal)).map((option) => ({ id: option.id, name: option.title }))}
     />

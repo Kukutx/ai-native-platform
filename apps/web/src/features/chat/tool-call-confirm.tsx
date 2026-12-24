@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import type { ToolCallDto } from '@ainative/api-client';
 import { useActionTitles } from '@/components/app/raw-key';
 import { Button } from '@/components/ui/button';
+import { ActionSubject } from '@/features/objects/action-subject';
 import { api } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -35,6 +36,7 @@ export function ToolCallConfirm({ conversationId, messageId, call, disabled }: {
         <p className='font-medium'>{title}</p>
         <p className='text-muted-foreground text-xs'>还没有执行。核对下面的内容，没问题再点「执行」。</p>
       </div>
+      {call.actionKey.startsWith('objects.') ? <ActionSubject input={call.arguments} /> : null}
       <pre className='bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap'>{JSON.stringify(call.arguments, null, 2)}</pre>
       <div className='flex gap-2'>
         <Button size='sm' disabled={locked} onClick={() => confirm.mutate(true)}>

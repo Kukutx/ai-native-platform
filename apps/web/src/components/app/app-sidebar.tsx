@@ -51,6 +51,8 @@ export function AppSidebar({ width, onWidthChange }: { width: number; onWidthCha
     queryFn: ({ signal }) => api.approvals.list('pending', signal),
     enabled: can('approvals.view'),
   });
+  // 只数自己能处理的：内容看不到的要由别人处理。
+  const waiting = pending.data?.filter((approval) => !approval.contentHidden).length ?? 0;
   // 切换失败时由全局错误提示说明原因；成功后回到当前模块的首页，原来打开的记录属于上一个空间。
   const switching = useMutation({
     mutationFn: (tenant: TenantSummaryDto) => switchTenant(tenant.id),
@@ -120,8 +122,8 @@ export function AppSidebar({ width, onWidthChange }: { width: number; onWidthCha
                         <span>{item.label}</span>
                       </Link>
                     </SidebarMenuButton>
-                    {item.href === '/approvals' && pending.data?.length ? (
-                      <SidebarMenuBadge aria-label={`${pending.data.length} 个待审批`}>{pending.data.length}</SidebarMenuBadge>
+                    {item.href === '/approvals' && waiting ? (
+                      <SidebarMenuBadge aria-label={`${waiting} 个待审批`}>{waiting}</SidebarMenuBadge>
                     ) : null}
                   </SidebarMenuItem>
                 ))}

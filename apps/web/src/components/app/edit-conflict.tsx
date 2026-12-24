@@ -17,7 +17,7 @@ export function isEditConflict(error: unknown) {
 export interface EditVersion<T> {
   /** 保存时提交的 expectedUpdatedAt：打开表单（或载入最新）时的数据版本，不随后台刷新变化。 */
   expected: () => string | undefined;
-  /** 最近一次保存是否因为冲突被拒绝。 */
+  /** 最近一次保存是否因为冲突被拒绝；处理之前保存按钮要停用，再点也只会再次冲突。 */
   conflict: boolean;
   /** 正在取最新数据。 */
   busy: boolean;
@@ -105,11 +105,18 @@ export function EditConflictAlert<T>({
       <AlertDescription>
         <p>可以载入最新内容（放弃你在这里的修改），或者仍然用你的内容覆盖对方的修改。</p>
         <div className='flex flex-wrap gap-2 pt-1'>
-          <Button type='button' size='sm' variant='outline' disabled={busy} onClick={() => void edit.loadLatest(onLoadLatest)}>
+          <Button type='button' size='sm' variant='outline' className='text-foreground' disabled={busy} onClick={() => void edit.loadLatest(onLoadLatest)}>
             {edit.busy ? <Icons.spinner className='animate-spin' /> : <Icons.refresh />}
             载入最新
           </Button>
-          <Button type='button' size='sm' variant='destructive' disabled={busy} onClick={() => void edit.overwrite(onOverwrite)}>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            className='text-destructive hover:text-destructive'
+            disabled={busy}
+            onClick={() => void edit.overwrite(onOverwrite)}
+          >
             仍然覆盖
           </Button>
         </div>

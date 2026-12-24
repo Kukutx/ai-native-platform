@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { RunDto } from '@ainative/api-client';
+import { RestrictedLabel } from '@/components/app/restricted-note';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatTime, formatUsd, runStatus } from '@/lib/labels';
@@ -26,7 +27,7 @@ export function RunTable({ runs, showAgent = true }: { runs: RunDto[]; showAgent
             </TableCell>
             <TableCell className='max-w-md'>
               <Link href={`/runs/view?id=${run.id}`} className='line-clamp-1 hover:underline'>
-                {run.error ?? run.summary ?? (run.contentHidden ? '内容限制访问' : '查看过程')}
+                {run.error ?? run.summary ?? (run.contentHidden ? <RestrictedLabel /> : '查看过程')}
               </Link>
             </TableCell>
             <TableCell className='text-right'>{run.steps}</TableCell>

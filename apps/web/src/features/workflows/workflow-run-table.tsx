@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { WorkflowRunSummaryDto } from '@ainative/api-client';
+import { RestrictedLabel } from '@/components/app/restricted-note';
 import { StatusBadge } from '@/components/app/status-badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatTime, workflowRunStatus, workflowTriggerKind } from '@/lib/labels';
@@ -39,7 +40,7 @@ export function WorkflowRunTable({ runs, showWorkflow = true }: { runs: Workflow
             </TableCell>
             <TableCell className='max-w-sm'>
               <Link href={`/workflows/run?id=${run.id}`} className='line-clamp-1 hover:underline'>
-                {run.error ?? (run.contentHidden ? '内容限制访问' : '查看详情')}
+                {run.error ?? (run.contentHidden ? <RestrictedLabel /> : '查看详情')}
               </Link>
             </TableCell>
             <TableCell className='text-muted-foreground'>{formatTime(run.startedAt ?? run.createdAt)}</TableCell>

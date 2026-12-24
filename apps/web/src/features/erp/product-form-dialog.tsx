@@ -181,7 +181,7 @@ function ProductForm({
         <Button type='button' variant='outline' onClick={onClose}>
           取消
         </Button>
-        <Button type='submit' disabled={save.isPending}>
+        <Button type='submit' disabled={save.isPending || edit.conflict}>
           保存
         </Button>
       </DialogFooter>

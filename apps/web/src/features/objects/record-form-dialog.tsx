@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ObjectDefinitionDto, ObjectRecordDto } from '@ainative/api-client';
 import { CustomFieldInputs, toFormValues, toRequestValues, type CustomValues } from '@/components/app/custom-fields';
 import { EditConflictAlert, isEditConflict, ReloadableForm, useEditVersion } from '@/components/app/edit-conflict';
-import { fieldError, FieldMessage, fieldErrorsOf } from '@/components/app/field-errors';
+import { FieldMessage, useFieldErrors } from '@/components/app/field-errors';
 import type { PickedRecord } from '@/components/app/search-picker';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -98,11 +98,12 @@ function RecordForm({
       void queryClient.invalidateQueries({ queryKey: ['objects'] });
     },
   });
-  const errors = fieldErrorsOf(save.error);
+  const { formRef, errorOf, clearError } = useFieldErrors(save.error);
   const numbered = definition.numberPrefix !== '';
 
   return (
     <form
+      ref={formRef}
       className='grid gap-4'
       onSubmit={(event) => {
         event.preventDefault();
@@ -124,25 +125,33 @@ function RecordForm({
         <Input
           id='record-title'
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            clearError('title');
+          }}
+          aria-invalid={errorOf('title') ? true : undefined}
           required={!numbered}
           maxLength={200}
           placeholder={numbered && !record ? `留空自动编号，例如 ${definition.numberPrefix}-0001` : undefined}
         />
-        <FieldMessage message={fieldError(errors, 'title')} />
+        <FieldMessage message={errorOf('title')} />
       </div>
       <CustomFieldInputs
         compactText
         className=''
         fields={definition.fields}
         values={values}
-        onChange={setValues}
-        errors={(key) => fieldError(errors, `values.${key}`)}
+        onChange={(next, key) => {
+          setValues(next);
+          clearError(`values.${key}`);
+        }}
+        errors={(key) => errorOf(`values.${key}`)}
         renderLink={(field, id, onChange) => (
           <LinkPicker
             id={`custom-${field.key}`}
             target={field.linkTarget!}
             value={id ? { id, name: names[id] ?? '已选择' } : null}
+            invalid={!!errorOf(`values.${field.key}`)}
             onChange={(picked) => {
               if (picked) {
                 setNames((current) => ({ ...current, [picked.id]: picked.name }));
@@ -158,7 +167,7 @@ function RecordForm({
         <Button type='button' variant='outline' onClick={onClose}>
           取消
         </Button>
-        <Button type='submit' disabled={save.isPending}>
+        <Button type='submit' disabled={save.isPending || edit.conflict}>
           保存
         </Button>
       </DialogFooter>

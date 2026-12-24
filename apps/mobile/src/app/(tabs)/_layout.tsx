@@ -43,7 +43,7 @@ export default function TabsLayout() {
       <Tabs.Screen name='knowledge' options={{ title: '知识', tabBarIcon: icon('library-outline'), href: href('knowledge') }} />
       <Tabs.Screen
         name='approvals'
-        options={{ title: '审批', tabBarIcon: icon('shield-checkmark-outline'), tabBarBadge: pending.data?.length || undefined, href: href('approvals') }}
+        options={{ title: '审批', tabBarIcon: icon('shield-checkmark-outline'), tabBarBadge: pending.data?.filter((approval) => !approval.contentHidden).length || undefined, href: href('approvals') }}
       />
       <Tabs.Screen name='me' options={{ title: '我的', tabBarIcon: icon('person-circle-outline') }} />
     </Tabs>

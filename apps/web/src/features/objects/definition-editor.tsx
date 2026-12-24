@@ -213,7 +213,7 @@ export function DefinitionEditor({
     });
     if (
       !lost.length ||
-      (await confirm({ title: '保存并清除相关内容？', description: `去掉了${lost.join('、')}，记录里已经填的这些内容会一并清除，不能恢复。`, confirmLabel: '保存' }))
+      (await confirm({ title: '保存并清除相关内容？', description: `去掉了${lost.join('、')}，记录里已经填的这些内容会一并清除，不能恢复。给选项改名也算去掉旧的。`, confirmLabel: '保存' }))
     ) {
       save.mutate();
     }
@@ -262,7 +262,9 @@ export function DefinitionEditor({
             <FieldMessage message={fieldError(errors, 'description')} />
           </div>
           <div className='grid gap-2'>
-            <Label htmlFor='object-title-label'>标题栏叫什么</Label>
+            <Label htmlFor='object-title-label'>
+              标题字段的名称<span className='text-destructive'>*</span>
+            </Label>
             <Input id='object-title-label' value={draft.titleLabel} onChange={(e) => set({ titleLabel: e.target.value })} required maxLength={50} placeholder='例如：设备名称、单号' />
             <p className='text-muted-foreground text-xs'>每条记录都有一个标题，列表和关联里显示的就是它。</p>
             <FieldMessage message={fieldError(errors, 'titleLabel')} />
@@ -316,7 +318,7 @@ export function DefinitionEditor({
       <Card>
         <CardHeader>
           <CardTitle>字段</CardTitle>
-          <CardDescription>除了标题以外要登记的内容，按这里的顺序显示。</CardDescription>
+          <CardDescription>除了标题以外要登记的内容，按这里的顺序显示。字段保存后不能再改类型和关联哪类记录，需要时新增一个字段。</CardDescription>
         </CardHeader>
         <CardContent className='grid gap-3'>
           {draft.fields.map((field, index) => (
@@ -366,8 +368,9 @@ export function DefinitionEditor({
         onOverwrite={() => save.mutate()}
         disabled={busy}
       />
-      <div className='flex flex-wrap items-center gap-2'>
-        <Button type='submit' disabled={busy}>
+      {/* 字段多时页面很长，保存始终够得着。 */}
+      <div className='bg-background/95 sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-2 border-t px-1 py-3 backdrop-blur'>
+        <Button type='submit' disabled={busy || edit.conflict}>
           {save.isPending ? <Icons.spinner className='animate-spin' /> : null}
           {definition ? '保存' : '创建'}
         </Button>
@@ -463,7 +466,7 @@ function FieldRow({
       {hasOptions(field.type) ? (
         <div className='grid gap-1'>
           <Label htmlFor={`${id}-options`} className='text-muted-foreground text-xs font-normal'>
-            选项，每行一个
+            选项，每行一个{field.saved ? '。改名等于去掉旧选项，记录里已经填的会清除' : ''}
           </Label>
           <Textarea id={`${id}-options`} rows={3} value={field.options} onChange={(e) => onChange({ options: e.target.value })} placeholder={'在库\n使用中\n维修中'} />
           <FieldMessage message={error('options')} />

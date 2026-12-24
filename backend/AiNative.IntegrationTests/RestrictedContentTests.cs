@@ -172,7 +172,14 @@ public sealed class RestrictedContentTests(PostgresFixture postgres) : Integrati
         var parent = await PostAsync<WorkflowDto>(owner, "/api/workflows", Manual(
             "汇总",
             Step("read", "objects.get_record", new { @object = "salary", recordId }),
-            Step("next", "workflows.run", new { workflowId = child.Id, input = new { amount = "{{ steps.read.output.values.amount }}" } })));
+            Step("next", "workflows.run", new { workflowId = child.Id, input = new { amount = "{{ steps.read.output.values.amount }}" } }),
+            new WorkflowStep
+            {
+                Key = "check",
+                Name = "check",
+                Kind = WorkflowStepKind.Branch,
+                Branches = [new WorkflowBranch { Name = "偏高", When = "steps.read.output.values.amount > 5000", Steps = [Step("high", "tasks.create", new { title = "复核" })] }],
+            }));
         var failing = await PostAsync<WorkflowDto>(owner, "/api/workflows", Manual("写错", Step("write", "objects.create_record", new { @object = "salary", title = $"错 {Secret}", values = new { nothing = Secret } })));
         var harmless = await PostAsync<WorkflowDto>(owner, "/api/workflows", Manual("普通", Step("note", "tasks.create", new { title = "普通任务" })));
 
@@ -199,6 +206,11 @@ public sealed class RestrictedContentTests(PostgresFixture postgres) : Integrati
             hidden.Trigger.EnumerateObject().Should().BeEmpty();
             hidden.Input.EnumerateObject().Should().BeEmpty();
         }
+
+        // 走了哪个分支也是内容（金额超过了多少），看不到薪资的人只看到最外层的步骤。
+        var branched = runs.Single(r => r.WorkflowId == parent.Id).Id;
+        (await GetAsync<WorkflowRunDto>(owner, $"/api/workflows/runs/{branched}")).StepRuns.Should().Contain(s => s.Path.Contains('.'));
+        (await GetAsync<WorkflowRunDto>(outsider, $"/api/workflows/runs/{branched}")).StepRuns.Select(s => s.StepKey).Should().BeEquivalentTo(["read", "next", "check"]);
 
         // 工作流定义是作者自己写的，人人可看；运行列表和定义上的最近一次运行不能带出内容。
         (await TextAsync(outsider, "/api/workflows/runs")).Should().NotContain(Secret);
@@ -241,6 +253,43 @@ public sealed class RestrictedContentTests(PostgresFixture postgres) : Integrati
     }
 
     [Fact]
+    public async Task A_run_is_restricted_by_what_a_tool_returns_not_only_by_what_it_was_asked()
+    {
+        var recordId = Guid.Empty;
+        var turn = 0;
+        Factory.Script.Handler = (_, _) => Task.FromResult(Interlocked.Increment(ref turn) == 1
+            ? ScriptedModel.CallTool("objects_get_record", new Dictionary<string, object?> { ["object"] = "contract", ["recordId"] = recordId })
+            : ScriptedModel.Reply("看过了。"));
+        using var owner = Client((await RegisterAsync()).AccessToken);
+        recordId = await ContractAsync(owner, await SalaryAsync(owner));
+        var agent = await StarterAgentAsync(owner);
+        await PutAsync<AgentDto>(owner, $"/api/agents/{agent.Id}", new SaveAgentRequest { Name = agent.Name, Title = agent.Title, Permissions = [.. agent.Permissions, "objects.view.salary"] });
+
+        await PostAsync<WakeupDto>(owner, $"/api/agents/{agent.Id}/wake", new WakeAgentRequest { Reason = "看看合同" });
+
+        (await EventuallyAsync(RunsAsync, r => r.Count == 1 && r[0].Status == RunStatus.Succeeded))[0].RestrictedTo.Should().Equal("objects.view.salary");
+    }
+
+    [Fact]
+    public async Task A_confirmed_action_restricts_the_conversation()
+    {
+        var recordId = Guid.Empty;
+        Factory.Script.Handler = (messages, _) => Task.FromResult(ScriptedModel.HasToolResult(messages)
+            ? ScriptedModel.Reply("等你确认。")
+            : ScriptedModel.CallTool("objects_delete_record", new Dictionary<string, object?> { ["object"] = "salary", ["recordId"] = recordId }));
+        using var owner = Client((await RegisterAsync()).AccessToken);
+        recordId = await SalaryAsync(owner);
+        var conversation = await PostAsync<ConversationDto>(owner, "/api/conversations", new CreateConversationRequest());
+        await (await owner.PostAsJsonAsync($"/api/conversations/{conversation.Id}/messages", new SendMessageRequest { Text = "删掉重复的那条" }, PlatformJson.Options, Ct)).Content.ReadAsStringAsync(Ct);
+        var message = (await GetAsync<List<ChatMessageDto>>(owner, $"/api/conversations/{conversation.Id}/messages")).Single(m => m.ToolCalls.Count == 1);
+        message.ToolCalls[0].Status.Should().Be("needs_confirmation");
+
+        await PostAsync<ToolCallDto>(owner, $"/api/conversations/{conversation.Id}/tool-calls/confirmation", new ConfirmToolCallRequest { MessageId = message.Id, CallId = message.ToolCalls[0].CallId, Approve = true });
+
+        (await WithDbAsync(db => db.Conversations.IgnoreQueryFilters().AsNoTracking().SingleAsync(Ct))).RestrictedTo.Should().Equal("objects.view.salary");
+    }
+
+    [Fact]
     public async Task An_approved_action_passes_the_restriction_on()
     {
         WorkflowDto? child = null;
@@ -277,22 +326,11 @@ public sealed class RestrictedContentTests(PostgresFixture postgres) : Integrati
         var secret = await SalaryAsync(owner);
         await PostAsync<ObjectDefinitionDto>(owner, "/api/objects/definitions", new SaveObjectDefinitionRequest { Key = "bonus", Name = "奖金", Restricted = true, Fields = [] });
 
-        // 合同本身人人可看，但它关联着一条薪资：读它的输出里带着那条薪资的标题，而步骤的参数里看不出来。
-        await PostAsync<ObjectDefinitionDto>(owner, "/api/objects/definitions", new SaveObjectDefinitionRequest
-        {
-            Key = "contract",
-            Name = "合同",
-            Fields = [new SaveObjectFieldItem { Key = "pay", Label = "薪资", Type = CustomFieldType.Link, LinkTarget = "object.salary" }],
-        });
-        var contract = await PostAsync<ObjectRecordDto>(owner, "/api/objects/contract/records", new SaveObjectRecordRequest
-        {
-            Title = "合同甲",
-            Values = new Dictionary<string, JsonElement> { ["pay"] = JsonSerializer.SerializeToElement(secret) },
-        });
+        var contract = await ContractAsync(owner, secret);
         var child = await PostAsync<WorkflowDto>(owner, "/api/workflows", Manual("子流程", Step("note", "tasks.create", new { title = "收到" })));
         var parent = await PostAsync<WorkflowDto>(owner, "/api/workflows", Manual(
             "汇总",
-            Step("read", "objects.get_record", new { @object = "contract", recordId = contract.Id }),
+            Step("read", "objects.get_record", new { @object = "contract", recordId = contract }),
             Step("next", "workflows.run", new { workflowId = child.Id, input = new { title = "{{ steps.read.output.title }}" } }),
             Step("other", "objects.create_record", new { @object = "bonus", title = "年终" })));
 
@@ -403,6 +441,24 @@ public sealed class RestrictedContentTests(PostgresFixture postgres) : Integrati
         }
 
         (await EventuallyAsync(() => Task.FromResult(Records()), r => r.Contains(open.Id))).Should().Contain(Guid.Empty).And.NotContain(secret);
+    }
+
+    /// <summary>
+    /// 人人可看的「合同」，关联着一条薪资：读它的结果里带着那条薪资的标题，而参数里看不出来。返回合同的 ID。
+    /// </summary>
+    private static async Task<Guid> ContractAsync(HttpClient owner, Guid salary)
+    {
+        await PostAsync<ObjectDefinitionDto>(owner, "/api/objects/definitions", new SaveObjectDefinitionRequest
+        {
+            Key = "contract",
+            Name = "合同",
+            Fields = [new SaveObjectFieldItem { Key = "pay", Label = "薪资", Type = CustomFieldType.Link, LinkTarget = "object.salary" }],
+        });
+        return (await PostAsync<ObjectRecordDto>(owner, "/api/objects/contract/records", new SaveObjectRecordRequest
+        {
+            Title = "合同甲",
+            Values = new Dictionary<string, JsonElement> { ["pay"] = JsonSerializer.SerializeToElement(salary) },
+        })).Id;
     }
 
     /// <summary>

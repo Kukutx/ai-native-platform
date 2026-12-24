@@ -307,7 +307,7 @@ export function WorkflowEditor({ workflow }: { workflow?: WorkflowDto }) {
         <Button type='button' variant='outline' onClick={() => router.back()}>
           取消
         </Button>
-        <Button type='submit' disabled={save.isPending || draft.steps.length === 0}>
+        <Button type='submit' disabled={save.isPending || edit.conflict || draft.steps.length === 0}>
           {workflow ? '保存' : '创建'}
         </Button>
       </div>
