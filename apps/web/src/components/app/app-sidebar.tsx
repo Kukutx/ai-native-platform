@@ -26,6 +26,7 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
 import { Spinner } from '@/components/ui/spinner';
@@ -34,12 +35,13 @@ import { PRODUCT_NAME } from '@/lib/config';
 import { queryKeys } from '@/lib/query-keys';
 import { navigation, navigationEntryFor } from './navigation';
 import { useSession } from './session-provider';
+import { SidebarResizer } from './sidebar-resizer';
 
-export function AppSidebar() {
+export function AppSidebar({ width, onWidthChange }: { width: number; onWidthChange: (width: number) => void }) {
   const pathname = usePathname();
   const router = useRouter();
   const { session, can, signOut, switchTenant } = useSession();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, open, setOpenMobile } = useSidebar();
   const { resolvedTheme, setTheme } = useTheme();
   const active = navigationEntryFor(pathname);
   const pending = useQuery({
@@ -66,9 +68,9 @@ export function AppSidebar() {
   };
 
   return (
-    <Sidebar collapsible='icon'>
-      <SidebarHeader>
-        <SidebarMenu>
+    <Sidebar collapsible='icon' mobileTitle='菜单' className='[&_[data-sidebar=menu-button]>:not(:first-child)]:opacity-[var(--sidebar-label-opacity,1)]'>
+      <SidebarHeader className='flex-row items-center gap-1 group-data-[collapsible=icon]:flex-col'>
+        <SidebarMenu className='min-w-0 flex-1'>
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -98,6 +100,7 @@ export function AppSidebar() {
             </DropdownMenu>
           </SidebarMenuItem>
         </SidebarMenu>
+        {isMobile ? null : <SidebarTrigger aria-label={open ? '收起侧栏' : '展开侧栏'} className='text-muted-foreground shrink-0' />}
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
@@ -152,6 +155,7 @@ export function AppSidebar() {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
+      <SidebarResizer width={width} onWidthChange={onWidthChange} />
     </Sidebar>
   );
 }

@@ -17,7 +17,7 @@ pnpm dev:api               # backend, http://localhost:5080
 pnpm dev:web               # web, http://localhost:3000
 pnpm type-check && pnpm lint
 pnpm test:api              # all backend tests
-pnpm test:client           # unit tests of the shared TS client (node:test)
+pnpm test:client           # unit tests of the shared TS client and of the web's pure logic (node:test)
 pnpm api:generate          # regenerate the TS client after an API change
 ```
 
