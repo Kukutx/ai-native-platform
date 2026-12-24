@@ -4,7 +4,7 @@ This file is for the people and AI coding assistants working in this repository.
 
 ## Principles
 
-- Code, comments, commit messages and identifiers are in English. Interface text and error messages stay in the product's current language (Chinese).
+- Code, comments and identifiers are in English, and so is everything on GitHub, whatever language the conversation is in: branch names, commit messages, pull request titles and bodies, reviews, comments. Interface text and error messages stay in the product's current language (Chinese).
 - Use the latest stable versions of dependencies. Mobile is the exception: React, React Native and the like follow the versions the Expo SDK pins (add native dependencies with `expo install`).
 - `@open-mercato/enterprise` is commercially licensed: do not read or copy it. Projects with restrictive licences (AGPL/GPL or extra terms) such as dify and twenty are design references only; do not copy their code (see [docs/references.md](docs/references.md)).
 
