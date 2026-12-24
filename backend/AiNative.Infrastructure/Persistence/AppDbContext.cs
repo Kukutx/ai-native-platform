@@ -129,6 +129,8 @@ public sealed class AppDbContext : DbContext, IAppDbContext
 
     public DbSet<ObjectDefinition> ObjectDefinitions => Set<ObjectDefinition>();
 
+    public DbSet<RetiredObjectKey> RetiredObjectKeys => Set<RetiredObjectKey>();
+
     public DbSet<ObjectRecord> ObjectRecords => Set<ObjectRecord>();
 
     public DbSet<TenantSecret> TenantSecrets => Set<TenantSecret>();
@@ -821,6 +823,13 @@ public sealed class AppDbContext : DbContext, IAppDbContext
             b.Property(x => x.TitleLabel).HasMaxLength(50);
             b.Property(x => x.NumberPrefix).HasMaxLength(10);
             JsonList(b.Property(x => x.Fields));
+            b.HasIndex(x => new { x.TenantId, x.Key }).IsUnique();
+            b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<RetiredObjectKey>(b =>
+        {
+            b.Property(x => x.Key).HasMaxLength(40);
             b.HasIndex(x => new { x.TenantId, x.Key }).IsUnique();
             b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
         });

@@ -30,6 +30,7 @@ function ObjectDefine() {
   const { can } = useSession();
   const definitions = useQuery({ queryKey: queryKeys.objectDefinitionsWithCounts, queryFn: ({ signal }) => api.objects.definitions.list(true, signal) });
   const targets = useQuery({ queryKey: queryKeys.objectLinkTargets, queryFn: ({ signal }) => api.objects.links.targets(signal) });
+  const keys = useQuery({ queryKey: queryKeys.objectKeys, queryFn: ({ signal }) => api.objects.definitions.keys(signal), enabled: !key && can('objects.configure') });
   const definition = key ? definitions.data?.find((d) => d.key === key) : null;
 
   if (!can('objects.configure')) {
@@ -40,8 +41,8 @@ function ObjectDefine() {
     );
   }
 
-  if (!definitions.data || !targets.data || definition === undefined) {
-    return <DetailState id={definition === undefined && definitions.data ? null : 'loading'} query={definitions.data ? targets : definitions} subject='业务对象' back={{ href: objectPaths.overview, label: '业务对象' }} />;
+  if (!definitions.data || !targets.data || definition === undefined || (!key && !keys.data)) {
+    return <DetailState id={definition === undefined && definitions.data ? null : 'loading'} query={!definitions.data ? definitions : !targets.data ? targets : keys} subject='业务对象' back={{ href: objectPaths.overview, label: '业务对象' }} />;
   }
 
   const back = definition ? { href: objectPaths.list(definition.key), label: definition.name } : { href: objectPaths.overview, label: '业务对象' };
@@ -56,7 +57,7 @@ function ObjectDefine() {
         key={definition?.id ?? template?.key ?? 'new'}
         definition={definition}
         template={template}
-        objectKeys={definitions.data.map((d) => d.key)}
+        objectKeys={keys.data ?? []}
         targets={targets.data}
       />
     </div>

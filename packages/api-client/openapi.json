@@ -5289,6 +5289,30 @@
         }
       }
     },
+    "/api/objects/definitions/keys": {
+      "get": {
+        "tags": [
+          "ObjectDefinitions"
+        ],
+        "summary": "用过的全部标识，包括看不到的和已经删除的；新建时据此挑一个没用过的。",
+        "operationId": "ObjectDefinitions_Keys",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/objects/definitions/{id}": {
       "put": {
         "tags": [

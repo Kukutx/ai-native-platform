@@ -18,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224132939_BusinessObjects";
+    public override string LastMigrationId => "20261224140443_BusinessObjects";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2957,6 +2957,41 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("object_records");
             });
 
+        modelBuilder.Entity("AiNative.Domain.Objects.RetiredObjectKey", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("key");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("tenant_id");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_retired_object_keys");
+
+                b.HasIndex("TenantId", "Key")
+                    .IsUnique()
+                    .HasDatabaseName("ix_retired_object_keys_tenant_id_key");
+
+                b.ToTable("retired_object_keys");
+            });
+
         modelBuilder.Entity("AiNative.Domain.Projects.Project", b =>
             {
                 b.Property<Guid>("Id")
@@ -4698,6 +4733,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_object_records_tenants_tenant_id");
+            });
+
+        modelBuilder.Entity("AiNative.Domain.Objects.RetiredObjectKey", b =>
+            {
+                b.HasOne("AiNative.Domain.Tenancy.Tenant", null)
+                    .WithMany()
+                    .HasForeignKey("TenantId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_retired_object_keys_tenants_tenant_id");
             });
 
         modelBuilder.Entity("AiNative.Domain.Projects.Project", b =>

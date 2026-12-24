@@ -82,9 +82,9 @@ function toDraft(source: ObjectTemplate | ObjectDefinitionDto | null | undefined
 }
 
 /** 模板里关联的模块没有启用时，那个字段选不到目标，直接不带。 */
-function fromTemplate(template: ObjectTemplate | null | undefined, targets: ObjectLinkTargetDto[]) {
+function fromTemplate(template: ObjectTemplate | null | undefined, targets: ObjectLinkTargetDto[], objectKeys: readonly string[]) {
   const draft = toDraft(template, false);
-  return { ...draft, fields: draft.fields.filter((f) => f.type !== 'link' || targets.some((t) => t.key === f.linkTarget)) };
+  return { ...draft, key: draft.key && suggestKey(draft.key, 'object', objectKeys), fields: draft.fields.filter((f) => f.type !== 'link' || targets.some((t) => t.key === f.linkTarget)) };
 }
 
 /** 没被占用的标识：名称是英文时取名称，否则按序号。 */
@@ -99,7 +99,7 @@ function suggestKey(name: string, prefix: string, taken: readonly string[]) {
     return base;
   }
 
-  for (let n = 1; ; n++) {
+  for (let n = base ? 2 : 1; ; n++) {
     const key = `${base || prefix}_${n}`;
     if (!taken.includes(key)) {
       return key;
@@ -159,7 +159,7 @@ export function DefinitionEditor({
   const router = useRouter();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
-  const [draft, setDraft] = useState<Draft>(() => (definition ? toDraft(definition, true) : fromTemplate(template, targets)));
+  const [draft, setDraft] = useState<Draft>(() => (definition ? toDraft(definition, true) : fromTemplate(template, targets, objectKeys)));
   const [baseline, setBaseline] = useState(() => snapshot(draft));
   const [stored, setStored] = useState(definition);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));

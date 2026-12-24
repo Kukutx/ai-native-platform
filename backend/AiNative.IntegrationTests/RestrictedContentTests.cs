@@ -385,40 +385,29 @@ public sealed class RestrictedContentTests(PostgresFixture postgres) : Integrati
     }
 
     [Fact]
-    public async Task A_new_object_under_an_old_key_opens_neither_itself_nor_the_old_records()
+    public async Task The_key_of_a_deleted_object_is_never_used_again()
     {
-        var turn = 0;
-        Factory.Script.Handler = (_, _) => Task.FromResult(Interlocked.Increment(ref turn) == 1
-            ? ScriptedModel.CallTool("objects_search_records", new Dictionary<string, object?> { ["object"] = "salary" })
-            : ScriptedModel.Reply($"十二月是 {Secret}。"));
         using var owner = Client((await RegisterAsync()).AccessToken);
         await SalaryAsync(owner);
         var agent = await StarterAgentAsync(owner);
         await PutAsync<AgentDto>(owner, $"/api/agents/{agent.Id}", new SaveAgentRequest { Name = agent.Name, Title = agent.Title, Permissions = [.. agent.Permissions, "objects.view.salary"] });
-        var role = await PostAsync<RoleDto>(owner, "/api/roles", new SaveRoleRequest { Key = "payroll", Name = "薪资", Features = ["agents.view", "runs.view", "objects.view", "objects.view.salary"] });
-        using var payroll = Client(await AddMemberAsync(owner, "payroll@example.com", role.Id));
-        await PostAsync<WakeupDto>(owner, $"/api/agents/{agent.Id}/wake", new WakeAgentRequest { Reason = "查一下" });
-        var run = (await EventuallyAsync(RunsAsync, r => r.Count == 1 && r[0].Status == RunStatus.Succeeded))[0];
-        (await TextAsync(payroll, $"/api/runs/{run.Id}")).Should().Contain(Secret);
-
-        // 删除对象时有人正开着角色编辑页，之后又保存，把已经收回的权限写了回去。
+        var role = await PostAsync<RoleDto>(owner, "/api/roles", new SaveRoleRequest { Key = "payroll", Name = "薪资", Features = ["objects.view", "objects.view.salary"] });
         var salary = (await GetAsync<List<ObjectDefinitionDto>>(owner, "/api/objects/definitions")).Single();
         (await owner.DeleteAsync(new Uri($"/api/objects/definitions/{salary.Id}", UriKind.Relative), Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        await WithDbAsync(db => db.Database.ExecuteSqlAsync($"UPDATE roles SET features = features || ARRAY['objects.view.salary'] WHERE id = {role.Id}", Ct));
-        await WithDbAsync(db => db.Database.ExecuteSqlAsync($$"""UPDATE wakeup_requests SET items = '[{"source": "on_demand", "reason": "甲", "requestedAt": "2026-12-24T08:00:00+00:00", "restrictedTo": ["objects.view.other", "objects.view.salary"]}, {"source": "on_demand", "reason": "乙", "requestedAt": "2026-12-24T08:00:00+00:00", "restrictedTo": []}]'""", Ct));
 
-        await SalaryAsync(owner);
-        (await GetAsync<List<ObjectDefinitionDto>>(payroll, "/api/objects/definitions")).Should().BeEmpty();
-        var renewed = await PutAsync<RoleDto>(owner, $"/api/roles/{role.Id}", new SaveRoleRequest { Key = "payroll", Name = "薪资", Features = ["agents.view", "runs.view", "objects.view", "objects.view.salary"] });
-        renewed.Features.Should().Contain("objects.view.salary");
-        (await GetAsync<List<ObjectDefinitionDto>>(payroll, "/api/objects/definitions")).Should().ContainSingle();
-        (await TextAsync(payroll, $"/api/runs/{run.Id}")).Should().NotContain(Secret);
-        (await TextAsync(owner, $"/api/runs/{run.Id}")).Should().Contain(Secret);
+        // 单独授予的权限跟着收回；标识停用，旧的权限、执行记录和工作流不会指到一个新对象上。
+        (await GetAsync<List<RoleDto>>(owner, "/api/roles")).Single(r => r.Id == role.Id).Features.Should().Equal("objects.view");
+        (await GetAsync<AgentDto>(owner, $"/api/agents/{agent.Id}")).Permissions.Should().NotContain("objects.view.salary");
+        (await GetAsync<List<string>>(owner, "/api/objects/definitions/keys")).Should().Equal("salary");
+        var again = await owner.PostAsJsonAsync("/api/objects/definitions", new SaveObjectDefinitionRequest { Key = "salary", Name = "薪资", Fields = [] }, PlatformJson.Options, Ct);
+        again.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await again.Content.ReadAsStringAsync(Ct)).Should().Contain("object.key_taken").And.Contain("salary_2");
+        await PostAsync<ObjectDefinitionDto>(owner, "/api/objects/definitions", new SaveObjectDefinitionRequest { Key = "salary_2", Name = "薪资", Fields = [] });
 
-        var items = (await WithDbAsync(db => db.WakeupRequests.IgnoreQueryFilters().AsNoTracking().SingleAsync(Ct))).Items;
-        items.Select(i => i.Reason).Should().Equal("甲", "乙");
-        items[0].RestrictedTo.Should().HaveCount(2).And.Contain("objects.view.other").And.NotContain("objects.view.salary").And.Contain(f => f.StartsWith("objects.view.salary."));
-        items[1].RestrictedTo.Should().BeEmpty();
+        // 停用只在自己的空间里，别的空间照常使用。
+        using var other = Client((await RegisterAsync("other@example.com")).AccessToken);
+        (await GetAsync<List<string>>(other, "/api/objects/definitions/keys")).Should().BeEmpty();
+        await SalaryAsync(other);
     }
 
     [Fact]

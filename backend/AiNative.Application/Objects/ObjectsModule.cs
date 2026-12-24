@@ -18,11 +18,6 @@ public static class ObjectFeatures
     /// 限制访问的对象，除 <see cref="Manage"/> 外还需要的权限。
     /// </summary>
     public static string ManageOf(string objectKey) => $"{Manage}.{objectKey}";
-
-    /// <summary>
-    /// 旧的执行记录和审批单上，已经删除的对象的查看权限换成它：对象标识里不会有点号，所以没有人能单独得到。
-    /// </summary>
-    public static string RetiredViewOf(string objectKey) => $"{ViewOf(objectKey)}.{Guid.CreateVersion7():N}";
 }
 
 public static class ObjectEventKeys

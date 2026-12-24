@@ -119,15 +119,21 @@ internal sealed class ChatTurnRunner(
     public async Task RunAsync(Guid conversationId, string text, ChannelWriter<ChatStreamEvent> output, CancellationToken cancellationToken)
     {
         var userId = tenant.Actor is { IsUser: true, Id: { } id } ? id : throw new ForbiddenException("只有成员可以使用对话。");
-        var conversation = await db.Conversations.FirstOrDefaultAsync(c => c.Id == conversationId && c.UserId == userId, cancellationToken).ConfigureAwait(false)
+        if (!await db.Conversations.AnyAsync(c => c.Id == conversationId && c.UserId == userId, cancellationToken).ConfigureAwait(false))
+        {
+            throw new NotFoundException("conversation", conversationId);
+        }
+
+        // 同一对话同时只跑一轮：消息序号按顺序分配，两轮交错还会打乱工具调用与结果的配对。
+        await using var turn = await locks.TryAcquireAsync(LockKey(conversationId), cancellationToken).ConfigureAwait(false)
+                               ?? throw new ConflictException("conversation.busy", "上一条消息还在回复中，请等它完成后再发送。");
+
+        // 拿到锁以后再读：上一轮可能刚记下它接触过的限制访问的内容。
+        var conversation = await db.Conversations.FirstOrDefaultAsync(c => c.Id == conversationId, cancellationToken).ConfigureAwait(false)
                            ?? throw new NotFoundException("conversation", conversationId);
         var agent = conversation.AgentId is { } agentId
             ? await db.Agents.AsNoTracking().FirstOrDefaultAsync(a => a.Id == agentId, cancellationToken).ConfigureAwait(false)
             : null;
-
-        // 同一对话同时只跑一轮：消息序号按顺序分配，两轮交错还会打乱工具调用与结果的配对。
-        await using var turn = await locks.TryAcquireAsync(LockKey(conversation.Id), cancellationToken).ConfigureAwait(false)
-                               ?? throw new ConflictException("conversation.busy", "上一条消息还在回复中，请等它完成后再发送。");
 
         // 多取一条，才知道有没有超过上限。
         var recent = await db.ConversationMessages.AsNoTracking()

@@ -109,6 +109,8 @@ public interface IAppDbContext
 
     DbSet<ObjectDefinition> ObjectDefinitions { get; }
 
+    DbSet<RetiredObjectKey> RetiredObjectKeys { get; }
+
     DbSet<ObjectRecord> ObjectRecords { get; }
 
     DbSet<TenantSecret> TenantSecrets { get; }

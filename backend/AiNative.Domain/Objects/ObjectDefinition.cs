@@ -4,6 +4,15 @@ using AiNative.Domain.Common;
 namespace AiNative.Domain.Objects;
 
 /// <summary>
+/// 已经删除的业务对象用过的标识，不再分给新的对象。
+/// 角色和智能体的权限、工作流、执行记录上的限制访问标记都按标识指代对象，同一个标识换了内容，旧的权限和记录就会指到新对象上。
+/// </summary>
+public sealed class RetiredObjectKey : TenantEntity
+{
+    public required string Key { get; init; }
+}
+
+/// <summary>
 /// 业务对象：空间自己定义的一类业务数据，例如「设备」「租赁单」「会员」「预约」。
 /// 平台自带的模块覆盖不到的业务，不改代码，定义一个对象就有列表、表单、权限、自动化和智能体工具。
 /// </summary>

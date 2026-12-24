@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace AiNative.Infrastructure.Persistence.Migrations;
 
 /// <inheritdoc />
-public partial class _20261224132939_BusinessObjects : Migration
+public partial class _20261224140443_BusinessObjects : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -63,6 +63,27 @@ public partial class _20261224132939_BusinessObjects : Migration
                 table.PrimaryKey("pk_object_definitions", x => x.id);
                 table.ForeignKey(
                     name: "fk_object_definitions_tenants_tenant_id",
+                    column: x => x.tenant_id,
+                    principalTable: "tenants",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "retired_object_keys",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                key = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                tenant_id = table.Column<Guid>(type: "uuid", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_retired_object_keys", x => x.id);
+                table.ForeignKey(
+                    name: "fk_retired_object_keys_tenants_tenant_id",
                     column: x => x.tenant_id,
                     principalTable: "tenants",
                     principalColumn: "id",
@@ -131,6 +152,12 @@ public partial class _20261224132939_BusinessObjects : Migration
             table: "object_records",
             column: "tenant_id");
 
+        migrationBuilder.CreateIndex(
+            name: "ix_retired_object_keys_tenant_id_key",
+            table: "retired_object_keys",
+            columns: new[] { "tenant_id", "key" },
+            unique: true);
+
         // 已有空间的内置角色、首席助理和一般智能体补上新模块的权限，和新空间一致；自建角色由管理员决定。
         migrationBuilder.Sql("""
             UPDATE roles SET features = features || ARRAY['objects.view', 'objects.manage']
@@ -149,6 +176,9 @@ public partial class _20261224132939_BusinessObjects : Migration
     {
         migrationBuilder.DropTable(
             name: "object_records");
+
+        migrationBuilder.DropTable(
+            name: "retired_object_keys");
 
         migrationBuilder.DropTable(
             name: "object_definitions");

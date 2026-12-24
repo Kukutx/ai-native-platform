@@ -307,26 +307,6 @@ public sealed class BusinessObjectTests(PostgresFixture postgres) : IntegrationT
     }
 
     [Fact]
-    public async Task Permissions_of_a_deleted_object_do_not_carry_over_to_a_new_one_with_the_same_key()
-    {
-        using var owner = Client((await RegisterAsync()).AccessToken);
-        var request = new SaveObjectDefinitionRequest { Key = "salary", Name = "薪资", Restricted = true, Fields = [Field("amount", "金额", CustomFieldType.Number)] };
-        var salary = await PostAsync<ObjectDefinitionDto>(owner, Definitions, request);
-        var reader = await PostAsync<RoleDto>(owner, "/api/roles", new SaveRoleRequest { Key = "payroll", Name = "薪资", Features = ["objects.view", "objects.manage", "objects.view.salary", "objects.manage.salary"] });
-        using var payroll = Client(await AddMemberAsync(owner, "payroll@example.com", reader.Id));
-        var agent = await StarterAgentAsync(owner);
-        await PutAsync<AgentDto>(owner, $"/api/agents/{agent.Id}", new SaveAgentRequest { Name = agent.Name, Title = agent.Title, Permissions = [.. agent.Permissions, "objects.view.salary"] });
-        (await GetAsync<List<ObjectDefinitionDto>>(payroll, Definitions)).Should().ContainSingle();
-
-        (await owner.DeleteAsync(new Uri($"{Definitions}/{salary.Id}", UriKind.Relative), Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        await PostAsync<ObjectDefinitionDto>(owner, Definitions, request);
-
-        (await GetAsync<List<ObjectDefinitionDto>>(payroll, Definitions)).Should().BeEmpty();
-        (await GetAsync<List<RoleDto>>(owner, "/api/roles")).Single(r => r.Key == "payroll").Features.Should().BeEquivalentTo(["objects.view", "objects.manage"]);
-        (await StarterAgentAsync(owner)).Permissions.Should().BeEquivalentTo(agent.Permissions);
-    }
-
-    [Fact]
     public async Task Renaming_an_option_rewrites_the_records_so_that_filters_and_later_removal_still_match()
     {
         using var client = Client((await RegisterAsync()).AccessToken);

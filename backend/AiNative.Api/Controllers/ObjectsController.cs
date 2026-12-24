@@ -14,6 +14,12 @@ public sealed class ObjectDefinitionsController : ApiControllerBase
     [HttpGet]
     public Task<IReadOnlyList<ObjectDefinitionDto>> List([FromQuery] bool withCounts = false) => SendAsync(new ListObjectDefinitionsQuery(withCounts));
 
+    /// <summary>
+    /// 用过的全部标识，包括看不到的和已经删除的；新建时据此挑一个没用过的。
+    /// </summary>
+    [HttpGet("keys")]
+    public Task<IReadOnlyList<string>> Keys() => SendAsync(new ListObjectKeysQuery());
+
     [HttpPost]
     public Task<ObjectDefinitionDto> Create(SaveObjectDefinitionRequest request) => SendAsync(new CreateObjectDefinitionCommand(request));
 

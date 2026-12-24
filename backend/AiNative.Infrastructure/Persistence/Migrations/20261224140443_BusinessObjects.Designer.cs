@@ -14,8 +14,8 @@ using NpgsqlTypes;
 namespace AiNative.Infrastructure.Persistence.Migrations;
 
 [DbContext(typeof(AppDbContext))]
-[Migration("20261224132939_BusinessObjects")]
-partial class _20261224132939_BusinessObjects
+[Migration("20261224140443_BusinessObjects")]
+partial class _20261224140443_BusinessObjects
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -2955,6 +2955,41 @@ partial class _20261224132939_BusinessObjects
                 b.ToTable("object_records");
             });
 
+        modelBuilder.Entity("AiNative.Domain.Objects.RetiredObjectKey", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("key");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("tenant_id");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_retired_object_keys");
+
+                b.HasIndex("TenantId", "Key")
+                    .IsUnique()
+                    .HasDatabaseName("ix_retired_object_keys_tenant_id_key");
+
+                b.ToTable("retired_object_keys");
+            });
+
         modelBuilder.Entity("AiNative.Domain.Projects.Project", b =>
             {
                 b.Property<Guid>("Id")
@@ -4696,6 +4731,16 @@ partial class _20261224132939_BusinessObjects
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_object_records_tenants_tenant_id");
+            });
+
+        modelBuilder.Entity("AiNative.Domain.Objects.RetiredObjectKey", b =>
+            {
+                b.HasOne("AiNative.Domain.Tenancy.Tenant", null)
+                    .WithMany()
+                    .HasForeignKey("TenantId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_retired_object_keys_tenants_tenant_id");
             });
 
         modelBuilder.Entity("AiNative.Domain.Projects.Project", b =>

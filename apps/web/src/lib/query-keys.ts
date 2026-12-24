@@ -68,6 +68,7 @@ export const queryKeys = {
   // 业务对象：记录之间互相关联（标题、反向关联），任何变化都整体失效 ['objects']。
   objectDefinitions: ['objects', 'definitions'] as const,
   objectDefinitionsWithCounts: ['objects', 'definitions', 'counts'] as const,
+  objectKeys: ['objects', 'definitions', 'keys'] as const,
   objectRecords: (key: string, query?: object) => ['objects', 'records', key, query ?? {}] as const,
   objectRecord: (key: string, id: string) => ['objects', 'record', key, id] as const,
   objectLinkTargets: ['objects', 'link-targets'] as const,

@@ -32,6 +32,12 @@ public sealed record DeleteObjectDefinitionCommand(Guid Id) : ICommand<Unit>;
 public sealed record ReorderObjectDefinitionsCommand(ReorderObjectDefinitionsRequest Request) : ICommand<IReadOnlyList<ObjectDefinitionDto>>;
 
 /// <summary>
+/// 用过的全部标识，包括自己看不到的和已经删除的；新建时据此挑一个没用过的。
+/// </summary>
+[RequireFeature(ObjectFeatures.Configure)]
+public sealed record ListObjectKeysQuery : IQuery<IReadOnlyList<string>>;
+
+/// <summary>
 /// 可以关联的目标（定义字段时选）。
 /// </summary>
 [RequireFeature(ObjectFeatures.View)]
@@ -67,6 +73,22 @@ public static partial class ObjectLimits
     /// </summary>
     public static readonly IReadOnlySet<string> ReservedFieldKeys = new HashSet<string>(StringComparer.Ordinal) { "id", "title", "created_at", "updated_at" };
 
+    /// <summary>
+    /// 在后面加序号，直到没有用过。
+    /// </summary>
+    public static string FreeKey(string key, IReadOnlySet<string> taken)
+    {
+        for (var n = 2; ; n++)
+        {
+            var suffix = $"_{n}";
+            var candidate = key[..Math.Min(key.Length, 40 - suffix.Length)] + suffix;
+            if (!taken.Contains(candidate))
+            {
+                return candidate;
+            }
+        }
+    }
+
     [GeneratedRegex("^[A-Z][A-Z0-9]{0,9}$")]
     public static partial Regex NumberPrefixPattern();
 }
@@ -80,7 +102,7 @@ public sealed class SaveObjectDefinitionRequestValidator : AbstractValidator<Sav
         RuleFor(x => x.Name).Must(n => !string.IsNullOrWhiteSpace(n)).WithMessage("请填写对象名称。").Text(50, "对象名称").OverridePropertyName("name");
         RuleFor(x => x.Description).Text(1_000, "说明").OverridePropertyName("description");
         RuleFor(x => x.Icon).Text(40, "图标名").OverridePropertyName("icon");
-        RuleFor(x => x.TitleLabel).Must(l => !string.IsNullOrWhiteSpace(l)).WithMessage("请填写标题栏的名称。").Text(50, "标题栏的名称").OverridePropertyName("titleLabel");
+        RuleFor(x => x.TitleLabel).Must(l => !string.IsNullOrWhiteSpace(l)).WithMessage("请填写标题字段的名称。").Text(50, "标题字段的名称").OverridePropertyName("titleLabel");
         RuleFor(x => x.NumberPrefix).Must(p => p.Length == 0 || ObjectLimits.NumberPrefixPattern().IsMatch(p)).WithMessage("编号前缀以大写字母开头，只能包含大写字母和数字，最多 10 个字符。")
             .OverridePropertyName("numberPrefix");
         RuleFor(x => x.Fields).Must(f => f.Count <= ObjectLimits.MaxFields).WithMessage($"字段最多 {ObjectLimits.MaxFields} 个。").OverridePropertyName("fields");
@@ -187,7 +209,6 @@ internal sealed class ObjectDefinitionHandlers(
     ObjectCatalog objects,
     RecordLinks links,
     IObjectValueStore values,
-    IRestrictionStore restrictions,
     ITransactionLock locks,
     IdentityCache cache,
     IPostCommitActions postCommit,
@@ -199,6 +220,7 @@ internal sealed class ObjectDefinitionHandlers(
     IRequestHandler<UpdateObjectDefinitionCommand, ObjectDefinitionDto>,
     IRequestHandler<DeleteObjectDefinitionCommand, Unit>,
     IRequestHandler<ReorderObjectDefinitionsCommand, IReadOnlyList<ObjectDefinitionDto>>,
+    IRequestHandler<ListObjectKeysQuery, IReadOnlyList<string>>,
     IRequestHandler<ListObjectLinkTargetsQuery, IReadOnlyList<ObjectLinkTargetDto>>
 {
     public async Task<IReadOnlyList<ObjectDefinitionDto>> HandleAsync(ListObjectDefinitionsQuery request, CancellationToken cancellationToken)
@@ -216,6 +238,9 @@ internal sealed class ObjectDefinitionHandlers(
         return [.. visible.Select(d => objects.ToDto(d, counts.GetValueOrDefault(d.Id)))];
     }
 
+    public async Task<IReadOnlyList<string>> HandleAsync(ListObjectKeysQuery request, CancellationToken cancellationToken)
+        => [.. (await TakenKeysAsync(cancellationToken).ConfigureAwait(false)).Order(StringComparer.Ordinal)];
+
     public Task<IReadOnlyList<ObjectLinkTargetDto>> HandleAsync(ListObjectLinkTargetsQuery request, CancellationToken cancellationToken)
         => links.TargetsAsync(cancellationToken);
 
@@ -229,9 +254,10 @@ internal sealed class ObjectDefinitionHandlers(
             throw new ConflictException("object.limit_reached", $"每个空间最多 {ObjectLimits.MaxObjects} 个业务对象。");
         }
 
-        if (existing.Any(d => d.Key == r.Key))
+        var taken = await TakenKeysAsync(cancellationToken).ConfigureAwait(false);
+        if (taken.Contains(r.Key))
         {
-            throw new ConflictException("object.key_taken", $"标识「{r.Key}」已经用过了，请换一个。");
+            throw new ConflictException("object.key_taken", $"标识「{r.Key}」已经用过了（删除过的也算），请换一个，例如 {ObjectLimits.FreeKey(r.Key, taken)}。");
         }
 
         var definition = new ObjectDefinition
@@ -241,10 +267,6 @@ internal sealed class ObjectDefinitionHandlers(
             Position = existing.Count == 0 ? 0 : existing.Max(d => d.Position) + 1,
         };
         await ApplyAsync(definition, r, cancellationToken).ConfigureAwait(false);
-
-        // 同样的标识可能以前用过：没收干净的专属权限（例如删除时别人正开着角色编辑页，之后又保存）和旧执行记录上的标记都不能沿用到新对象上。
-        await RevokeFeaturesAsync([ObjectFeatures.ViewOf(r.Key), ObjectFeatures.ManageOf(r.Key)], cancellationToken).ConfigureAwait(false);
-        await restrictions.RetireAsync(ObjectFeatures.ViewOf(r.Key), ObjectFeatures.RetiredViewOf(r.Key), cancellationToken).ConfigureAwait(false);
         db.ObjectDefinitions.Add(definition);
         changes.Publish(ObjectRealtime.Definition, definition.Id, RealtimeChangeKind.Created);
         return objects.ToDto(definition);
@@ -287,7 +309,7 @@ internal sealed class ObjectDefinitionHandlers(
 
     /// <summary>
     /// 删除对象和它的全部记录。还有别的对象关联着它时先要去掉那个字段，免得留下打不开的关联。
-    /// 授予过的专属权限一起收回，否则以后用同样标识新建的对象会被原来那些人直接看到。
+    /// 授予过的专属权限一起收回；标识从此停用，原因见 <see cref="RetiredObjectKey"/>。
     /// </summary>
     public async Task<Unit> HandleAsync(DeleteObjectDefinitionCommand request, CancellationToken cancellationToken)
     {
@@ -309,6 +331,7 @@ internal sealed class ObjectDefinitionHandlers(
 
         await objects.LockForDefiningAsync(definition.Key, cancellationToken).ConfigureAwait(false);
         await RevokeFeaturesAsync([ObjectFeatures.ViewOf(definition.Key), ObjectFeatures.ManageOf(definition.Key)], cancellationToken).ConfigureAwait(false);
+        db.RetiredObjectKeys.Add(new RetiredObjectKey { Key = definition.Key });
         db.ObjectDefinitions.Remove(definition);
         changes.Publish(ObjectRealtime.Definition, definition.Id, RealtimeChangeKind.Deleted);
         changes.Publish(ObjectRealtime.Record, definition.Id, RealtimeChangeKind.Deleted);
@@ -348,6 +371,9 @@ internal sealed class ObjectDefinitionHandlers(
         changes.Publish(ObjectRealtime.Definition, tenant.TenantId, RealtimeChangeKind.Updated);
         return [.. ids.Select(id => objects.ToDto(visible[id]))];
     }
+
+    private async Task<HashSet<string>> TakenKeysAsync(CancellationToken cancellationToken)
+        => [.. await db.ObjectDefinitions.Select(d => d.Key).Union(db.RetiredObjectKeys.Select(k => k.Key)).ToListAsync(cancellationToken).ConfigureAwait(false)];
 
     private async Task RevokeFeaturesAsync(string[] features, CancellationToken cancellationToken)
     {
