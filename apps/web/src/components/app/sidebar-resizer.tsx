@@ -79,7 +79,8 @@ export function SidebarResizer({ width, onWidthChange }: { width: number; onWidt
   };
 
   const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || !event.isPrimary) {
+    // Mac 上按住 Control 点击是右键菜单，不算拖动。
+    if (event.button !== 0 || !event.isPrimary || event.ctrlKey) {
       return;
     }
 
@@ -107,6 +108,12 @@ export function SidebarResizer({ width, onWidthChange }: { width: number; onWidt
         return;
       }
 
+      // 在窗口外或右键菜单里松了手，松手事件没有送到：不再跟着指针走。
+      if (e.buttons === 0) {
+        onCancel();
+        return;
+      }
+
       if (!moved) {
         if (Math.abs(e.clientX - startX) < CLICK_SLOP) {
           return;
@@ -120,7 +127,7 @@ export function SidebarResizer({ width, onWidthChange }: { width: number; onWidt
       }
 
       samples = [...samples.filter((s) => e.timeStamp - s.at < 100), { x: e.clientX, at: e.timeStamp }];
-      const next = dragSidebar(startWidth + e.clientX - startX);
+      const next = dragSidebar(startWidth + e.clientX - startX, shownOpen);
       if (next.open) {
         paint(next.width);
       }
@@ -145,6 +152,7 @@ export function SidebarResizer({ width, onWidthChange }: { width: number; onWidt
       target.removeEventListener('pointermove', onMove);
       target.removeEventListener('pointerup', onUp);
       target.removeEventListener('pointercancel', onCancel);
+      target.removeEventListener('lostpointercapture', onCancel);
       window.removeEventListener('keydown', onKeyDown, true);
       if (target.hasPointerCapture(pointerId)) {
         target.releasePointerCapture(pointerId);
@@ -167,7 +175,7 @@ export function SidebarResizer({ width, onWidthChange }: { width: number; onWidt
       const first = samples.find((s) => e.timeStamp - s.at < 100);
       const elapsed = first ? e.timeStamp - first.at : 0;
       const speed = first && elapsed > 12 ? ((e.clientX - first.x) / elapsed) * 1000 : 0;
-      commit(settleSidebar(startWidth + e.clientX - startX, speed, width));
+      commit(settleSidebar(startWidth + e.clientX - startX, speed, width, shownOpen));
     };
 
     const onCancel = () => {
@@ -186,6 +194,7 @@ export function SidebarResizer({ width, onWidthChange }: { width: number; onWidt
     target.addEventListener('pointermove', onMove);
     target.addEventListener('pointerup', onUp);
     target.addEventListener('pointercancel', onCancel);
+    target.addEventListener('lostpointercapture', onCancel);
     window.addEventListener('keydown', onKeyDown, true);
     stopDrag.current = finish;
   };
@@ -199,6 +208,7 @@ export function SidebarResizer({ width, onWidthChange }: { width: number; onWidt
   };
 
   return (
+    // 点击区大部分在侧栏外面，不盖住导航的滚动条。
     <div
       ref={handle}
       role='separator'
@@ -212,11 +222,11 @@ export function SidebarResizer({ width, onWidthChange }: { width: number; onWidt
       title={open ? '拖动调整宽度，点击收起' : '拖动或点击展开'}
       onPointerDown={startDrag}
       onKeyDown={onKeyDown}
-      className='group/resizer absolute inset-y-0 -right-1.5 z-20 hidden w-3 cursor-col-resize touch-none outline-hidden select-none md:block'
+      className='group/resizer absolute inset-y-0 -right-2.5 z-20 hidden w-3 cursor-col-resize touch-none outline-hidden select-none md:block'
     >
       <span
         aria-hidden
-        className='bg-sidebar-border group-hover/resizer:bg-foreground/25 group-focus-visible/resizer:bg-ring group-active/resizer:bg-foreground/40 absolute top-1/2 left-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0 transition-[opacity,height,background-color] duration-150 group-hover/resizer:opacity-100 group-focus-visible/resizer:opacity-100 group-active/resizer:h-12 group-active/resizer:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'
+        className='bg-sidebar-border group-hover/resizer:bg-foreground/25 group-focus-visible/resizer:bg-ring group-active/resizer:bg-foreground/40 absolute top-1/2 left-0.5 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0 transition-[opacity,height,background-color] duration-150 group-hover/resizer:opacity-100 group-focus-visible/resizer:opacity-100 group-active/resizer:h-12 group-active/resizer:opacity-100 motion-reduce:transition-none pointer-coarse:bg-foreground/25 pointer-coarse:opacity-100'
       />
     </div>
   );

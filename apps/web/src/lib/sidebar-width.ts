@@ -10,8 +10,9 @@ export const SIDEBAR_MAX_WIDTH = 400;
 /** 键盘每按一下左右键改变的宽度。 */
 export const SIDEBAR_KEYBOARD_STEP = 16;
 
-/** 收起和展开的分界线：图标栏和最小宽度的正中间。 */
-export const SIDEBAR_COLLAPSE_AT = (SIDEBAR_ICON_WIDTH + SIDEBAR_MIN_WIDTH) / 2;
+/** 收起和展开各有一条分界线，中间留一段缓冲：指针停在线上轻微抖动时，侧栏不会来回跳。 */
+export const SIDEBAR_COLLAPSE_AT = 112;
+export const SIDEBAR_EXPAND_AT = 136;
 
 /** 松手前的速度（像素每秒）超过它算「甩」，不用拖过分界线也收起或展开。 */
 export const SIDEBAR_FLICK_SPEED = 500;
@@ -23,9 +24,9 @@ export function clampSidebarWidth(width: number) {
   return Math.round(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width)));
 }
 
-/** 拖动中的显示：过了分界线是图标栏，否则宽度跟着指针走，超出最大宽度后越拉越紧。 */
-export function dragSidebar(pointerWidth: number): { open: boolean; width: number } {
-  if (pointerWidth < SIDEBAR_COLLAPSE_AT) {
+/** 拖动中的显示：过了分界线是图标栏，否则宽度跟着指针走，超出最大宽度后越拉越紧。shownOpen 是这一刻显示的状态。 */
+export function dragSidebar(pointerWidth: number, shownOpen: boolean): { open: boolean; width: number } {
+  if (pointerWidth < (shownOpen ? SIDEBAR_COLLAPSE_AT : SIDEBAR_EXPAND_AT)) {
     return { open: false, width: SIDEBAR_ICON_WIDTH };
   }
 
@@ -34,14 +35,15 @@ export function dragSidebar(pointerWidth: number): { open: boolean; width: numbe
 }
 
 /**
- * 松手后的结果。甩得够快按方向决定，否则看停在分界线的哪一边。
- * 收起时保留原来的宽度，下次展开还是那么宽。
+ * 松手后的结果。甩得够快按方向决定，否则就是松手时显示的状态。
+ * 收起时保留原来的宽度；从图标栏甩开时指针还没走多远，也恢复原来的宽度。
  */
-export function settleSidebar(pointerWidth: number, speed: number, previousWidth: number): { open: boolean; width: number } {
+export function settleSidebar(pointerWidth: number, speed: number, previousWidth: number, shownOpen: boolean): { open: boolean; width: number } {
   const flungShut = speed <= -SIDEBAR_FLICK_SPEED && pointerWidth < SIDEBAR_MIN_WIDTH;
   const flungOpen = speed >= SIDEBAR_FLICK_SPEED && pointerWidth > SIDEBAR_ICON_WIDTH;
-  const open = flungOpen || (!flungShut && dragSidebar(pointerWidth).open);
-  return open ? { open, width: clampSidebarWidth(pointerWidth) } : { open, width: previousWidth };
+  const open = flungOpen || (!flungShut && dragSidebar(pointerWidth, shownOpen).open);
+  const keepWidth = !open || (flungOpen && pointerWidth < SIDEBAR_MIN_WIDTH);
+  return { open, width: keepWidth ? previousWidth : clampSidebarWidth(pointerWidth) };
 }
 
 /** 文字的不透明度：窄过最小宽度后随宽度变淡，到分界线时正好看不见，收成图标栏时不会突然消失。 */
