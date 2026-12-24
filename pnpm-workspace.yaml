@@ -8,25 +8,14 @@ publicHoistPattern: []
 # isolated 模式：每个包只能访问自己声明的依赖。
 nodeLinker: isolated
 
+# Node 版本不符合 package.json 的 engines 时直接报错（pnpm 不再从 .npmrc 读这一项）。
+engineStrict: true
+
 allowBuilds:
   '@tailwindcss/oxide': true
   esbuild: true
   sharp: true
   unrs-resolver: true
-
-minimumReleaseAgeExclude:
-  - '@tauri-apps/cli-darwin-arm64@2.12.2'
-  - '@tauri-apps/cli-darwin-x64@2.12.2'
-  - '@tauri-apps/cli-linux-arm-gnueabihf@2.12.2'
-  - '@tauri-apps/cli-linux-arm64-gnu@2.12.2'
-  - '@tauri-apps/cli-linux-arm64-musl@2.12.2'
-  - '@tauri-apps/cli-linux-riscv64-gnu@2.12.2'
-  - '@tauri-apps/cli-linux-x64-gnu@2.12.2'
-  - '@tauri-apps/cli-linux-x64-musl@2.12.2'
-  - '@tauri-apps/cli-win32-arm64-msvc@2.12.2'
-  - '@tauri-apps/cli-win32-ia32-msvc@2.12.2'
-  - '@tauri-apps/cli-win32-x64-msvc@2.12.2'
-  - '@tauri-apps/cli@2.12.2'
 
 # 全仓库只保留一份 React 类型：Web 和移动端（React 版本由 Expo 锁定）共用一个 pnpm 仓库，
 # 很多库的类型声明 import "react" 却不声明 @types/react，两份并存会在隐藏提升目录里互相污染。
@@ -36,3 +25,6 @@ overrides:
   # GHSA-rwwr-mcmf-whxp (plist < 5.0.1): simple-plist, which Expo's prebuild uses through xcode, asks for 3.x.
   # Remove once simple-plist accepts a fixed version.
   plist: ^5.2.2
+  # GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 (minimatch < 11.0.8): Expo's fingerprint tool asks for 10.x.
+  # Remove once @expo/fingerprint accepts 11.
+  '@expo/fingerprint>minimatch': ^11.0.8

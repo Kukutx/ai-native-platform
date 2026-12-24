@@ -35,7 +35,7 @@
 
 ## 快速开始
 
-前置条件：.NET 11 SDK、Node.js 24 与 pnpm 12（`corepack enable`）、Docker。桌面端另需 Rust 工具链；移动端需要 Expo Go 或开发构建。
+前置条件：.NET 11 SDK、Node.js 26 与 pnpm 12（`npm install -g pnpm`，会自动换成仓库指定的版本）、Docker。桌面端另需 Rust 工具链；移动端需要 Expo Go 或开发构建。
 
 ```bash
 pnpm install
